@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INFRATEC SaaS - Control de Inventario</title>
+    
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script> 
+
+    <style>
+        #modal-previa { display: none; position: fixed; z-index: 1000; left: 0; top: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.5); }
+        .modal-content { background: white; margin: 5% auto; padding: 20px; width: 90%; max-width: 600px; border-radius: 15px; max-height: 80vh; overflow-y: auto; }
+        .tabla-previa { 
+            width: 100%; 
+            border-collapse: collapse; 
+            font-size: 10px; 
+            margin-top: 10px; 
+        }
+        .tabla-previa th { background: var(--primary); color: white; padding: 8px; text-align: left; }
+        .tabla-previa td { border-bottom: 1px solid #eee; padding: 8px; }
+        
+        :root { --primary: #1a3a40; --accent: #3ecf8e; --bg: #f4f7f6; --white: #ffffff; --danger: #ef4444; }
+        body { font-family: 'Segoe UI', sans-serif; background: var(--bg); margin: 0; color: #333; }
+        .header { background: var(--primary); color: white; padding: 1rem; text-align: center; position: relative; }
+        .user-info { font-size: 11px; color: var(--accent); margin-top: 5px; }
+        .container { max-width: 500px; margin: auto; padding: 15px; }
+        
+        /* Sistema de Tabs */
+        .tabs { display: flex; gap: 5px; margin-bottom: 20px; background: #e2e8f0; padding: 5px; border-radius: 12px; }
+        .tab { flex: 1; padding: 12px; text-align: center; cursor: pointer; border-radius: 10px; font-size: 13px; font-weight: bold; transition: 0.3s; color: #64748b; }
+        .tab.active { background: var(--white); color: var(--primary); box-shadow: 0 4px 6px -1px rgba(0,0,0,0.1); }
+
+        .card { background: var(--white); padding: 20px; border-radius: 16px; box-shadow: 0 4px 15px rgba(0,0,0,0.05); margin-bottom: 20px; border: 1px solid #edf2f7; }
+        .section-title { font-size: 14px; font-weight: 800; color: var(--primary); margin-bottom: 18px; display: flex; align-items: center; gap: 8px; }
+        .section-title i { color: var(--accent); }
+        
+        label { display: block; font-size: 11px; font-weight: 700; margin-bottom: 6px; color: #64748b; text-transform: uppercase; }
+        select, input { width: 100%; padding: 12px; margin-bottom: 15px; border: 1.5px solid #e2e8f0; border-radius: 10px; font-size: 14px; transition: 0.2s; }
+        select:focus, input:focus { border-color: var(--accent); outline: none; box-shadow: 0 0 0 3px rgba(62, 207, 142, 0.1); }
+
+        /* Diseño de Entrega de Materiales (Admin) */
+        .delivery-item { background: #f8fafc; padding: 15px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 10px; position: relative; animation: fadeIn 0.3s ease; }
+        .delivery-grid { display: grid; grid-template-columns: 2fr 1fr; gap: 10px; }
+        .remove-item { position: absolute; top: -8px; right: -8px; background: var(--danger); color: white; border: none; width: 22px; height: 22px; border-radius: 50%; cursor: pointer; font-size: 12px; display: flex; align-items: center; justify-content: center; box-shadow: 0 2px 4px rgba(0,0,0,0.2); }
+        
+        .btn { width: 100%; padding: 15px; border: none; border-radius: 12px; font-weight: bold; cursor: pointer; transition: 0.3s; text-transform: uppercase; letter-spacing: 1px; }
+        .btn-primary { background: var(--accent); color: var(--primary); margin-top: 10px; }
+        .btn-add { background: #f0fdf4; color: #166534; border: 1.5px dashed #bbf7d0; margin-bottom: 15px; font-size: 12px; }
+        .btn-dark { background: var(--primary); color: white; }
+
+        .hidden { display: none !important; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
+    </style>
+</head>
+<body>
+
+<div class="header">
+    INFRATEC STOCK PRO
+    <div class="user-info" id="user-tag">Cargando perfil heredado...</div>
+</div>
+
+<div class="container">
+    <div class="tabs" id="main-tabs">
+        <div class="tab active" id="tab-admin" onclick="switchMode('admin')">ADMINISTRACIÓN</div>
+        <div class="tab" id="tab-tecnico" onclick="switchMode('tecnico')">OPERACIONES</div>
+    </div>
+
+    <div id="view-admin">
+        <div class="card">
+            <div class="section-title"><span>📊</span> CARGA MASIVA POR SECTOR</div>
+            <label>Sector de Red</label>
+            <select id="sector_selector" onchange="actualizarMaterialesDespacho()">
+                <option value="">Cargando sectores...</option>
+            </select>
+            
+            <input type="file" id="excelFile" style="display:none;" accept=".xlsx, .xls">
+            
+            <div onclick="document.getElementById('excelFile').click()" style="border: 2px dashed #cbd5e1; padding: 25px; text-align: center; border-radius: 12px; color: #64748b; background: #fbfcfd; cursor: pointer;">
+                <p style="margin:0; font-size: 13px;">📁 Click para seleccionar Excel de Stock</p>
+                <small id="file-name" style="color: var(--accent); display: block; margin-top: 5px;"></small>
+            </div>
+
+            <button class="btn btn-dark" style="margin-top: 15px;" onclick="procesarCargaStock()">PROCESAR INVENTARIO</button>
+        </div>
+
+        <div class="card">
+            <div class="section-title"><span>🚚</span> DESPACHO A TÉCNICO</div>
+            <label>Email del Técnico Receptor</label>
+            <input type="email" placeholder="nombre.apellido@infratec.com">
+            
+            <label>Materiales a Entregar</label>
+            <div id="delivery-list">
+                <div class="delivery-item">
+                    <button class="remove-item">✕</button>
+                    <div class="delivery-grid">
+                        <div>
+                            <label>Material</label>
+                            <select>
+                                <option>Cable Drop (Mts)</option>
+                                <option>Conector Mecánico</option>
+                                <option>Caja NAP 16</option>
+                            </select>
+                        </div>
+                        <div>
+                            <label>Cantidad</label>
+                            <input type="number" placeholder="0">
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <button class="btn btn-add" onclick="addDeliveryItem()">+ AGREGAR OTRO MATERIAL</button>
+            <button class="btn btn-primary" onclick="registrarDespachoTecnico()">REGISTRAR SALIDA DE STOCK</button>
+        </div>
+        <div class="card">
+            <div class="section-title" style="margin-bottom: 10px;">
+                <span>📋</span> CONTROL FÍSICO - ÚLTIMOS DESPACHOS
+            </div>
+            <div style="overflow-x: auto;">
+                <table class="tabla-previa" id="tabla-historial-despachos" style="font-size: 11px; margin-top: 5px;">
+                    <thead>
+                        <tr>
+                            <th>Fecha/Hora</th>
+                            <th>Técnico</th>
+                            <th>Material</th>
+                            <th>Cant.</th>
+                        </tr>
+                    </thead>
+                    <tbody id="historial-despachos-body">
+                        <tr>
+                            <td colspan="4" style="text-align: center; color: #64748b; padding: 15px;">Cargando historial de movimientos...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+
+    <div id="view-tecnico" class="hidden">
+        <div class="card">
+            <div class="section-title"><span>📍</span> UBICACIÓN DE TRABAJO</div>
+            <label>Sector Actual</label>
+            <select id="tech_sector_selector"><option>Cargando sector...</option></select>
+            <div class="form-group">
+                <label>Nodo</label>
+                <select id="tech_nodo_selector" onchange="cargarConsumoNodoActual()"></select>
+            </div>
+        </div>
+
+        <div class="card" style="border-top: 4px solid var(--accent);">
+            <div class="section-title"><span>🛠️</span> DECLARACIÓN DE CONSUMO</div>
+            <div id="tech-consumption">
+                <div class="delivery-item">
+                    <div class="delivery-grid">
+                         <select>
+                            <option>Cable Drop (Disp: 150m)</option>
+                        </select>
+                        <input type="number" placeholder="Uso">
+                    </div>
+                </div>
+            </div>
+            <button class="btn btn-add" onclick="addConsumptionItem()">+ REGISTRAR OTRO INSUMO</button>
+            <button class="btn btn-dark" onclick="guardarReporteNodo()">GUARDAR REPORTE DE NODO</button>
+        </div>
+        <div class="card" style="margin-top: 20px;">
+            <div class="section-title" style="margin-bottom: 15px;">
+                <span>📊</span> MI RESUMEN DE OPERACIONES
+            </div>
+            
+            <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+                <button type="button" class="btn btn-dark" id="tab-resumen-nodo" onclick="cambiarSubTabTecnico('nodo')" style="padding: 6px 12px; font-size: 11px;">Consumo en Nodo</button>
+                <button type="button" class="btn" id="tab-resumen-mochila" onclick="cambiarSubTabTecnico('mochila')" style="padding: 6px 12px; font-size: 11px; background: #e2e8f0; color: #475569;">Mi Mochila Actual</button>
+            </div>
+
+            <div id="subview-resumen-nodo" style="overflow-x: auto;">
+                <table class="tabla-previa" style="font-size: 11px; margin-top: 5px;">
+                    <thead>
+                        <tr>
+                            <th>Material</th>
+                            <th>Cant. Confirmada</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tech-historial-nodo-body">
+                        <tr>
+                            <td colspan="2" style="text-align: center; color: #64748b; padding: 15px;">Seleccione un nodo para ver los consumos registrados.</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+
+            <div id="subview-resumen-mochila" style="overflow-x: auto; display: none;">
+                <table class="tabla-previa" style="font-size: 11px; margin-top: 5px;">
+                    <thead>
+                        <tr>
+                            <th>Material</th>
+                            <th>Stock Disponible</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tech-mochila-control-body">
+                        <tr>
+                            <td colspan="2" style="text-align: center; color: #64748b; padding: 15px;">Cargando stock de mochila...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<div id="modal-previa">
+    <div class="modal-content">
+        <div class="section-title"><span>📋</span> Previsualización de Carga</div>
+        <table class="tabla-previa" id="tabla-datos">
+            <thead>
+                <tr><th>Nro Material</th><th>Material</th><th>Unidad</th><th>Cant.</th></tr>
+            </thead>
+            <tbody></tbody>
+        </table>
+        <div style="display:flex; gap:10px; margin-top:20px;">
+            <button class="btn btn-primary" onclick="confirmarCarga()">CONFIRMAR Y GUARDAR</button>
+            <button class="btn btn-add" style="background:#f1f5f9" onclick="cerrarModal()">CANCELAR</button>
+        </div>
+    </div>
+</div>
+
+<script>
+// CONFIGURACIÓN DE CONEXIÓN A SUPABASE
+const SUPABASE_URL = 'https://accpejwwvzralgqcygfx.supabase.co';
+const SUPABASE_KEY = 'sb_publishable_7HBFIfRtUKv_hvHWuJUBcQ_yrwP9_6z';
+
+const db = supabase.createClient(SUPABASE_URL, SUPABASE_KEY);
+const userEmpresaId = '51918749-5511-418b-8610-fb18fe85da04';
+
+// Variables de sesión dinámicas
+let USER_ROLE = null;
+let CURRENT_TECH_EMAIL = null;
+let currentTechId = null;
+
+// ======================================================
+// ADAPTACIÓN PARA HEREDAR SESIÓN DEL PADRE (INDEX.HTML)
+// ======================================================
+// ======================================================
+// ADAPTACIÓN DIRECTA PARA PADRE E IFRAME
+// ======================================================
+document.addEventListener('DOMContentLoaded', async () => {
+    let session = null;
+
+    // 1. Intentamos obtener la sesión directamente desde la ventana padre
+    try {
+        if (window.parent && window.parent.supabaseClient) {
+            const { data } = await window.parent.supabaseClient.auth.getSession();
+            session = data?.session;
+        }
+    } catch (e) {
+        console.warn("No se pudo acceder al cliente Supabase del padre:", e);
+    }
+
+    // 2. Si no la obtuvo del padre, intenta obtenerla de su propio cliente
+    if (!session) {
+        const { data } = await db.auth.getSession();
+        session = data?.session;
+    }
+
+    // 3. Evaluar sesión obtenida
+    if (session && session.user) {
+        configurarSesionUsuario(session.user);
+    } else {
+        document.getElementById('user-tag').innerText = "⚠️ Sesión no iniciada en el portal principal";
+    }
+});
+
+// Manejo visual de las sub-pestañas del técnico
+function cambiarSubTabTecnico(modo) {
+    const btnNodo = document.getElementById('tab-resumen-nodo');
+    const btnMochila = document.getElementById('tab-resumen-mochila');
+    const viewNodo = document.getElementById('subview-resumen-nodo');
+    const viewMochila = document.getElementById('subview-resumen-mochila');
+
+    if (modo === 'nodo') {
+        btnNodo.style.background = 'var(--primary)';
+        btnNodo.style.color = 'white';
+        btnMochila.style.background = '#e2e8f0';
+        btnMochila.style.color = '#475569';
+        viewNodo.style.display = 'block';
+        viewMochila.style.display = 'none';
+        cargarConsumoNodoActual();
+    } else {
+        btnMochila.style.background = 'var(--primary)';
+        btnMochila.style.color = 'white';
+        btnNodo.style.background = '#e2e8f0';
+        btnNodo.style.color = '#475569';
+        viewNodo.style.display = 'none';
+        viewMochila.style.display = 'block';
+        cargarReporteMochilaVisual();
+    }
+}
+
+// 1. Carga lo que se consumió en el nodo seleccionado actualmente
+async function cargarConsumoNodoActual() {
+    const nodoId = document.getElementById('tech_nodo_selector').value;
+    const tbody = document.getElementById('tech-historial-nodo-body');
+    if (!tbody) return;
+
+    if (!nodoId) {
+        tbody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: #64748b; padding: 15px;">Seleccione un nodo para ver los consumos registrados.</td></tr>`;
+        return;
+    }
+
+    try {
+        const { data: consumos, error } = await db
+            .from('consumo_nodos')
+            .select(`
+                cantidad_consumida,
+                materiales_catalogo (nombre, unidad_medida)
+            `)
+            .eq('nodo_id', nodoId);
+
+        if (error) throw error;
+
+        tbody.innerHTML = '';
+
+        if (!consumos || consumos.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: #64748b; padding: 15px;">No hay consumos registrados en este nodo todavía.</td></tr>`;
+            return;
+        }
+
+        consumos.forEach(c => {
+            const mat = c.materiales_catalogo?.nombre || 'Material eliminado';
+            const unidad = c.materiales_catalogo?.unidad_medida || '';
+            tbody.innerHTML += `
+                <tr>
+                    <td>${mat}</td>
+                    <td><b style="color: var(--accent);">${c.cantidad_consumida} ${unidad}</b></td>
+                </tr>
+            `;
+        });
+    } catch (err) {
+        console.error("Error al cargar consumos del nodo:", err);
+        tbody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: var(--danger); padding: 15px;">Error al cargar datos.</td></tr>`;
+    }
+}
+
+// 2. Carga el espejo de la mochila para el reporte visual rápido
+async function cargarReporteMochilaVisual() {
+    const tbody = document.getElementById('tech-mochila-control-body');
+    if (!tbody || !currentTechId) return;
+
+    try {
+        const { data: mochila, error } = await db
+            .from('stock_tecnicos')
+            .select(`
+                cantidad_disponible,
+                materiales_catalogo (nombre, unidad_medida)
+            `)
+            .eq('tecnico_id', currentTechId)
+            .gt('cantidad_disponible', 0);
+
+        if (error) throw error;
+
+        tbody.innerHTML = '';
+
+        if (!mochila || mochila.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="2" style="text-align: center; color: #64748b; padding: 15px;">Mochila vacía o sin materiales disponibles.</td></tr>`;
+            return;
+        }
+
+        mochila.forEach(item => {
+            const mat = item.materiales_catalogo?.nombre || 'Insumo';
+            const unidad = item.materiales_catalogo?.unidad_medida || '';
+            tbody.innerHTML += `
+                <tr>
+                    <td>${mat}</td>
+                    <td><b>${item.cantidad_disponible} ${unidad}</b></td>
+                </tr>
+            `;
+        });
+    } catch (err) {
+        console.error("Error al cargar reporte de mochila:", err);
+    }
+}
+
+// Configura la app dependiendo de los datos del perfil en Supabase
+async function configurarSesionUsuario(user) {
+    const userTag = document.getElementById('user-tag');
+    const tabAdmin = document.getElementById('tab-admin');
+    CURRENT_TECH_EMAIL = user.email;
+
+    try {
+        const { data: perfil, error } = await db
+            .from('perfiles')
+            .select('id, rol')
+            .eq('email', CURRENT_TECH_EMAIL)
+            .single();
+
+        if (error || !perfil) {
+            userTag.innerText = "Error: Sin perfil registrado en base de datos.";
+            return;
+        }
+
+        USER_ROLE = perfil.rol ? perfil.rol.toLowerCase() : '';
+
+        if (USER_ROLE === 'admin') {
+            userTag.innerText = `SESIÓN: ADMINISTRADOR (${CURRENT_TECH_EMAIL})`;
+            tabAdmin.classList.remove('hidden');
+            switchMode('admin');
+            
+            await cargarSectoresDinamicos();
+            if (typeof cargarHistorialDespachos === 'function') {
+                await cargarHistorialDespachos();
+            }
+        } else {
+            userTag.innerText = `SESIÓN TÉCNICO: ${CURRENT_TECH_EMAIL}`;
+            tabAdmin.classList.add('hidden'); 
+            switchMode('tecnico');
+            
+            currentTechId = perfil.id;
+            await cargarSectorTecnico();
+            await cargarNodosDinamicos();
+            await actualizarMaterialesMochila();
+            cargarConsumoNodoActual();
+            cargarReporteMochilaVisual();
+        }
+    } catch (err) {
+        console.error("Error al configurar sesión:", err);
+    }
+}
+
+// Cargar el sector en la vista del técnico
+async function cargarSectorTecnico() {
+    const selector = document.getElementById('tech_sector_selector');
+    try {
+        const { data: sectores, error } = await db
+            .from('sectores')
+            .select('id, nombre_sector')
+            .eq('empresa_id', userEmpresaId);
+
+        if (error) throw error;
+
+        selector.innerHTML = '';
+        sectores.forEach(sector => {
+            const option = document.createElement('option');
+            option.value = sector.id;
+            option.innerText = sector.nombre_sector;
+            selector.appendChild(option);
+        });
+    } catch (err) {
+        console.error("Error al cargar sector del técnico:", err);
+    }
+}
+
+// Poblar los select de consumo usando el stock real de la mochila del técnico
+async function actualizarMaterialesMochila() {
+    if (!currentTechId) return;
+
+    try {
+        const { data: mochila, error } = await db
+            .from('stock_tecnicos')
+            .select(`
+                cantidad_disponible,
+                materiales_catalogo (id, nombre, unidad_medida)
+            `)
+            .eq('tecnico_id', currentTechId)
+            .gt('cantidad_disponible', 0);
+
+        if (error) throw error;
+
+        const selects = document.querySelectorAll('#tech-consumption select');
+        
+        selects.forEach(select => {
+            const valPrevio = select.value;
+            select.innerHTML = '<option value="">Seleccione insumo...</option>';
+            
+            if (!mochila || mochila.length === 0) {
+                select.innerHTML = '<option value="">Mochila vacía sin materiales</option>';
+                return;
+            }
+
+            mochila.forEach(item => {
+                const mat = item.materiales_catalogo;
+                if (mat) {
+                    const option = document.createElement('option');
+                    option.value = mat.id;
+                    option.innerText = `${mat.nombre} (Mochila: ${item.cantidad_disponible} ${mat.unidad_medida || ''})`;
+                    select.appendChild(option);
+                }
+            });
+            
+            if (valPrevio) select.value = valPrevio;
+        });
+    } catch (err) {
+        console.error("Error al cargar mochila del técnico:", err);
+    }
+}
+
+function addConsumptionItem() {
+    const list = document.getElementById('tech-consumption');
+    const newItem = list.firstElementChild.cloneNode(true);
+    newItem.querySelector('input').value = '';
+    list.appendChild(newItem);
+    actualizarMaterialesMochila();
+}
+
+// Procesar el consumo: Resta de la mochila e inserta en el historial del Nodo
+async function guardarReporteNodo() {
+    const sectorId = document.getElementById('tech_sector_selector').value;
+    const nodoId = document.getElementById('tech_nodo_selector').value;
+    if (!nodoId) return alert("Por favor, selecciona un Nodo.");
+    const itemsConsumo = document.querySelectorAll('#tech-consumption .delivery-item');
+
+    if (!currentTechId) return alert("Identificación del técnico ausente.");
+
+    try {
+        for (const item of itemsConsumo) {
+            const materialId = item.querySelector('select').value;
+            const cantidadUsada = parseFloat(item.querySelector('input').value);
+
+            if (!materialId || isNaN(cantidadUsada) || cantidadUsada <= 0) continue;
+
+            const { data: stockMochila } = await db
+                .from('stock_tecnicos')
+                .select('cantidad_disponible')
+                .eq('tecnico_id', currentTechId)
+                .eq('material_id', materialId)
+                .single();
+
+            if (!stockMochila || parseFloat(stockMochila.cantidad_disponible) < cantidadUsada) {
+                throw new Error("No tenés suficiente material en la mochila para declarar ese consumo.");
+            }
+
+            const { error: errRestar } = await db
+                .rpc('descontar_stock_tecnico', {
+                    p_tecnico_id: currentTechId,
+                    p_material_id: materialId,
+                    p_cantidad_a_restar: cantidadUsada
+                });
+
+            if (errRestar) throw errRestar;
+
+            const { error: errHistorial } = await db
+                .from('consumo_nodos')
+                .insert({
+                    tecnico_id: currentTechId,
+                    sector_id: sectorId,
+                    nodo_id: nodoId,
+                    material_id: materialId,
+                    cantidad_consumida: cantidadUsada
+                });
+
+            if (errHistorial) throw errHistorial;
+        }
+
+        alert("¡Reporte del nodo guardado con éxito! Se descontó de tu mochila.");
+        cargarConsumoNodoActual();
+        cargarReporteMochilaVisual();
+
+        if (document.getElementById('tech_nodo_selector')) {
+            document.getElementById('tech_nodo_selector').value = ''; 
+        }
+
+        document.getElementById('tech-consumption').innerHTML = `
+            <div class="delivery-item">
+                <div class="delivery-grid">
+                    <select><option value="">Seleccione insumo...</option></select>
+                    <input type="number" placeholder="Uso">
+                </div>
+            </div>`;
+
+        await actualizarMaterialesMochila();
+
+    } catch (error) {
+        console.error("Error en reporte de operación:", error);
+        alert("Error al guardar reporte: " + error.message);
+    }
+}
+
+function switchMode(mode) {
+    const vAdmin = document.getElementById('view-admin');
+    const vTecnico = document.getElementById('view-tecnico');
+    const tAdmin = document.getElementById('tab-admin');
+    const tTecnico = document.getElementById('tab-tecnico');
+
+    if (mode === 'admin') {
+        vAdmin.classList.remove('hidden');
+        vTecnico.classList.add('hidden');
+        tAdmin.classList.add('active');
+        tTecnico.classList.remove('active');
+    } else {
+        vAdmin.classList.add('hidden');
+        vTecnico.classList.remove('hidden');
+        tAdmin.classList.remove('active');
+        tTecnico.classList.add('active');
+    }
+}
+
+function addDeliveryItem() {
+    const list = document.getElementById('delivery-list');
+    const newItem = list.firstElementChild.cloneNode(true);
+    newItem.querySelector('input').value = '';
+    list.appendChild(newItem);
+    actualizarMaterialesDespacho();
+}
+
+async function procesarCargaStock() {
+    const fileInput = document.getElementById('excelFile');
+    if (!fileInput.files[0]) return alert("Cargá un archivo Excel.");
+
+    const reader = new FileReader();
+    reader.onload = (e) => {
+        const data = new Uint8Array(e.target.result);
+        const workbook = XLSX.read(data, { type: 'array' });
+        const sheet = workbook.Sheets[workbook.SheetNames[0]];
+        
+        const filasCrudas = XLSX.utils.sheet_to_json(sheet);
+        
+        datosTemporales = filasCrudas.map(fila => {
+            const filaLimpia = {};
+            Object.keys(fila).forEach(key => {
+                filaLimpia[key.trim().toLowerCase()] = fila[key];
+            });
+            return filaLimpia;
+        });
+
+        const tbody = document.querySelector('#tabla-datos tbody');
+        tbody.innerHTML = '';
+        
+        datosTemporales.forEach(fila => {
+            const nro = fila['nro material'] || fila['nro'] || fila['id_material'] || fila['nro de material'];
+            const nombre = fila['descripcion de material'] || fila['descripcion'];
+            const unidad = fila['unidad de medida'] || fila['unidad'];
+            const cantidad = fila['cantidad'] || fila['cant'];
+
+            tbody.innerHTML += `<tr>
+                <td>${nro || '-'}</td>
+                <td>${nombre || 'Sin nombre'}</td>
+                <td>${unidad || '-'}</td>
+                <td><b>${cantidad !== undefined ? cantidad : '0'}</b></td>
+            </tr>`;
+        });
+        
+        document.getElementById('modal-previa').style.display = 'block';
+    };
+    reader.readAsArrayBuffer(fileInput.files[0]);
+}
+
+async function confirmarCarga() {
+    const sectorId = document.querySelector('#view-admin select').value;
+    
+    if (!sectorId || sectorId === "") {
+        alert("Por favor, selecciona un Sector en el panel de administración antes de confirmar.");
+        return;
+    }
+
+    const btn = document.querySelector("#modal-previa .btn-primary");
+    btn.innerText = "GUARDANDO...";
+    btn.disabled = true;
+
+    try {
+        for (const fila of datosTemporales) {
+            const nro = fila['nro material'] || fila['nro'] || fila['id_material'] || fila['nro de material'];
+            const nombre = fila['descripcion de material'] || fila['descripcion'];
+            const unidad = fila['unidad de medida'] || fila['unidad'];
+            const cantidad = fila['cantidad'] || fila['cant'];
+
+            const { data: mat, error: errMat } = await db
+                .from('materiales_catalogo')
+                .upsert({
+                    empresa_id: userEmpresaId,
+                    sku_interno: nro?.toString(),
+                    nombre: nombre,
+                    unidad_medida: unidad
+                }, { onConflict: 'empresa_id, nombre' })
+                .select()
+                .single();
+
+            if (errMat) throw errMat;
+
+            const { error: errStock } = await db
+                .from('stock_almacen')
+                .upsert({
+                    sector_id: sectorId,
+                    material_id: mat.id,
+                    cantidad_actual: cantidad,
+                    ultima_actualizacion: new Date()
+                }, { onConflict: 'sector_id, material_id' });
+
+            if (errStock) throw errStock;
+        }
+
+        alert("¡Datos guardados exitosamente en Supabase!");
+        cerrarModal();
+        document.getElementById('excelFile').value = "";
+        document.getElementById('file-name').innerText = "";
+        actualizarMaterialesDespacho();
+        await cargarHistorialDespachos();
+
+    } catch (error) {
+        console.error("Error crítico:", error);
+        alert("Error al guardar: " + error.message);
+    } finally {
+        btn.innerText = "CONFIRMAR Y GUARDAR";
+        btn.disabled = false;
+    }
+}
+
+function cerrarModal() {
+    document.getElementById('modal-previa').style.display = 'none';
+}
+
+async function cargarSectoresDinamicos() {
+    const selector = document.getElementById('sector_selector');
+    
+    try {
+        const { data: sectores, error } = await db
+            .from('sectores')
+            .select('id, nombre_sector')
+            .eq('empresa_id', userEmpresaId);
+
+        if (error) throw error;
+
+        selector.innerHTML = '<option value="">Seleccione Sector...</option>';
+
+        if (!sectores || sectores.length === 0) {
+            selector.innerHTML = '<option value="">Sin sectores configurados</option>';
+            return;
+        }
+
+        sectores.forEach(sector => {
+            const option = document.createElement('option');
+            option.value = sector.id; 
+            option.innerText = sector.nombre_sector; 
+            selector.appendChild(option);
+        });
+
+        if (sectores.length === 1) {
+            selector.value = sectores[0].id;
+            if (typeof actualizarMaterialesDespacho === "function") {
+                actualizarMaterialesDespacho();
+            }
+        }
+
+    } catch (err) {
+        console.error("Error al cargar sectores:", err);
+        selector.innerHTML = '<option value="">Error al cargar sectores</option>';
+    }
+}
+
+async function actualizarMaterialesDespacho() {
+    const sectorId = document.getElementById('sector_selector').value;
+    if (!sectorId) return;
+
+    try {
+        const { data: stock, error } = await db
+            .from('stock_almacen')
+            .select(`
+                cantidad_actual,
+                materiales_catalogo (id, nombre, unidad_medida)
+            `)
+            .eq('sector_id', sectorId)
+            .gt('cantidad_actual', 0);
+
+        if (error) throw error;
+
+        const selects = document.querySelectorAll('#delivery-list select');
+        
+        selects.forEach(select => {
+            const valPrevio = select.value;
+            select.innerHTML = '<option value="">Seleccione material...</option>';
+            
+            stock.forEach(item => {
+                const mat = item.materiales_catalogo;
+                if (mat) {
+                    const option = document.createElement('option');
+                    option.value = mat.id;
+                    option.innerText = `${mat.nombre} (Disp: ${item.cantidad_actual} ${mat.unidad_medida || ''})`;
+                    select.appendChild(option);
+                }
+            });
+            
+            if (valPrevio) select.value = valPrevio;
+        });
+    } catch (err) {
+        console.error("Error al cargar materiales para despacho:", err);
+    }
+}
+
+async function registrarDespachoTecnico() {
+    const emailTecnico = document.querySelector('#view-admin input[type="email"]').value.trim();
+    const sectorId = document.getElementById('sector_selector').value;
+    const itemsEntrega = document.querySelectorAll('#delivery-list .delivery-item');
+
+    if (!sectorId) return alert("Por favor, selecciona un Sector de Red de origen.");
+    if (!emailTecnico) return alert("Por favor, ingresá el email del técnico receptor.");
+
+    try {
+        const { data: perfil, error: errP } = await db
+            .from('perfiles')
+            .select('id')
+            .eq('email', emailTecnico)
+            .single();
+
+        if (errP || !perfil) return alert("Técnico no encontrado. Verificá el email ingresado.");
+
+        for (const item of itemsEntrega) {
+            const materialId = item.querySelector('select').value;
+            const cantidadALlevar = parseFloat(item.querySelector('input').value);
+
+            if (!materialId || isNaN(cantidadALlevar) || cantidadALlevar <= 0) continue;
+
+            const { data: stockActual, error: errSA } = await db
+                .from('stock_almacen')
+                .select('cantidad_actual')
+                .eq('sector_id', sectorId)
+                .eq('material_id', materialId)
+                .single();
+
+            if (errSA || !stockActual) throw new Error("No se pudo verificar el stock del almacén.");
+            if (stockActual.cantidad_actual < cantidadALlevar) {
+                throw new Error(`Stock insuficiente para el material seleccionado.`);
+            }
+
+            const { error: errRestar } = await db
+                .from('stock_almacen')
+                .update({ 
+                    cantidad_actual: stockActual.cantidad_actual - cantidadALlevar,
+                    ultima_actualizacion: new Date()
+                })
+                .eq('sector_id', sectorId)
+                .eq('material_id', materialId);
+
+            if (errRestar) throw errRestar;
+
+            const { data: stockTech, error: errST } = await db
+                .from('stock_tecnicos')
+                .select('cantidad_disponible')
+                .eq('tecnico_id', perfil.id)
+                .eq('material_id', materialId)
+                .maybeSingle();
+
+            const cantidadPreviaTech = stockTech ? parseFloat(stockTech.cantidad_disponible) : 0;
+
+            const { error: errSumar } = await db
+                .from('stock_tecnicos')
+                .upsert({
+                    tecnico_id: perfil.id,
+                    material_id: materialId,
+                    cantidad_disponible: cantidadPreviaTech + cantidadALlevar,
+                    ultima_actualizacion: new Date()
+                }, { onConflict: 'tecnico_id, material_id' });
+
+            if (errSumar) throw errSumar;
+        }
+
+        alert("¡Despacho exitoso! El inventario se actualizó en el Almacén y en la Mochila del Técnico.");
+
+        document.getElementById('delivery-list').innerHTML = `
+            <div class="delivery-item">
+                <button class="remove-item">✕</button>
+                <div class="delivery-grid">
+                    <div>
+                        <label>Material</label>
+                        <select><option value="">Seleccione material...</option></select>
+                    </div>
+                    <div>
+                        <label>Cantidad</label>
+                        <input type="number" placeholder="0">
+                    </div>
+                </div>
+            </div>`;
+        actualizarMaterialesDespacho();
+        setTimeout(async () => {
+            await cargarHistorialDespachos();
+        }, 500);
+    } catch (error) {
+        console.error("Error crítico en despacho:", error);
+        alert("Error en el despacho: " + error.message);
+    }
+}
+
+async function cargarNodosDinamicos() {
+    const selector = document.getElementById('tech_nodo_selector');
+    if (!selector) return;
+
+    try {
+        const { data: nodos, error } = await db
+            .from('nodos')
+            .select('id, codigo_nodo') 
+            .order('codigo_nodo', { ascending: true });
+
+        if (error) throw error;
+
+        selector.innerHTML = '<option value="">Seleccione Nodo...</option>';
+
+        if (!nodos || nodos.length === 0) {
+            selector.innerHTML = '<option value="">Sin nodos en la base de datos</option>';
+            return;
+        }
+
+        nodos.forEach(nodo => {
+            const option = document.createElement('option');
+            option.value = nodo.id; 
+            option.innerText = nodo.codigo_nodo; 
+            selector.appendChild(option);
+        });
+
+    } catch (err) {
+        console.error("Error al cargar los nodos:", err);
+        selector.innerHTML = '<option value="">Error al cargar nodos</option>';
+    }
+}
+
+async function cargarHistorialDespachos() {
+    const tbody = document.getElementById('historial-despachos-body');
+    if (!tbody) return;
+
+    try {
+        const { data: movimientos, error } = await db
+            .from('stock_tecnicos')
+            .select(`
+                ultima_actualizacion,
+                cantidad_disponible,
+                materiales_catalogo (nombre, unidad_medida),
+                perfiles (email)
+            `)
+            .order('ultima_actualizacion', { ascending: false })
+            .limit(10);
+
+        if (error) throw error;
+
+        tbody.innerHTML = '';
+
+        if (!movimientos || movimientos.length === 0) {
+            tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: #64748b; padding: 15px;">No hay registros de salidas recientes.</td></tr>`;
+            return;
+        }
+
+        movimientos.forEach(mov => {
+            const fecha = mov.ultima_actualizacion ? new Date(mov.ultima_actualizacion).toLocaleString('es-AR', { short: true }) : '-';
+            const tech = mov.perfiles?.email || 'Desconocido';
+            const mat = mov.materiales_catalogo?.nombre || 'Material eliminado';
+            const unidad = mov.materiales_catalogo?.unidad_medida || '';
+            const cant = mov.cantidad_disponible;
+
+            tbody.innerHTML += `
+                <tr>
+                    <td>${fecha}</td>
+                    <td style="max-width: 120px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap;" title="${tech}">${tech.split('@')[0]}</td>
+                    <td>${mat}</td>
+                    <td><b>${cant} ${unidad}</b></td>
+                </tr>
+            `;
+        });
+
+    } catch (err) {
+        console.error("Error al cargar historial de control físico:", err);
+        tbody.innerHTML = `<tr><td colspan="4" style="text-align: center; color: var(--danger); padding: 15px;">Error al cargar datos de control.</td></tr>`;
+    }
+}
+</script>
+
+</body>
+</html>

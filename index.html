@@ -1,0 +1,260 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INFRATEC - Portal Único Digital</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Cliente Oficial de Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen flex flex-col justify-between font-sans selection:bg-blue-500 selection:text-white">
+
+    <!-- ========================================== -->
+    <!-- 1. PANTALLA DE LOGIN UNIFICADA            -->
+    <!-- ========================================== -->
+    <div id="seccion-login" class="flex flex-col items-center justify-center min-h-screen p-4">
+        <div class="w-full max-w-md bg-gray-800 p-6 rounded-2xl border border-gray-700 shadow-2xl space-y-6">
+            <div class="text-center space-y-2">
+                <img src="https://axrvxucudcibnmnoccml.supabase.co/storage/v1/object/public/imagenes_nodos/infratec.png" class="mx-auto max-w-[160px]" alt="Infratec Logo">
+                <h2 class="text-lg font-bold tracking-wider text-blue-400 uppercase">Acceso Unificado</h2>
+                <p class="text-xs text-gray-400">Ingresá tus credenciales corporativas</p>
+            </div>
+
+            <div class="space-y-4">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Email Corporativo</label>
+                    <input type="email" id="login-email" placeholder="usuario@infratec.ar" class="w-full bg-gray-700 rounded-lg p-3 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm">
+                </div>
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Contraseña</label>
+                    <input type="password" id="login-password" placeholder="••••••••" class="w-full bg-gray-700 rounded-lg p-3 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm">
+                </div>
+                <button onclick="iniciarSesionPortal()" id="btn-login" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-lg shadow-lg active:scale-95 transition-transform text-sm uppercase tracking-wider">
+                    Ingresar al Portal
+                </button>
+            </div>
+        </div>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 2. MENÚ PRINCIPAL (DASHBOARD DE ROLES)    -->
+    <!-- ========================================== -->
+    <div id="seccion-menu" class="hidden min-h-screen flex flex-col justify-between">
+        <header class="bg-gray-800 p-4 border-b border-gray-700 shadow-md flex justify-between items-center px-6">
+            <div class="text-left">
+                <h1 class="text-lg font-bold tracking-wider text-blue-400">INFRATEC DIGITAL</h1>
+                <p id="usuario-info" class="text-[11px] text-gray-400 font-mono">Cargando operador...</p>
+            </div>
+            <div class="flex items-center gap-3">
+                <span id="usuario-rol" class="bg-blue-900/50 border border-blue-700 text-blue-300 text-[10px] font-bold px-2.5 py-1 rounded-full uppercase tracking-widest">Rol</span>
+                <button onclick="cerrarSesionPortal()" class="bg-red-600/20 hover:bg-red-600 text-red-400 hover:text-white border border-red-500/30 text-xs px-3 py-1.5 rounded-lg font-medium transition-colors">Salir</button>
+            </div>
+        </header>
+
+        <main class="p-6 max-w-lg mx-auto w-full grid grid-cols-2 gap-4 flex-grow items-center">
+            <!-- Botón 1: Gestión de Nodos -->
+            <button id="btn-nodos" onclick="abrirModulo('index_nodos.html')" class="hidden bg-slate-800 border border-slate-700 p-6 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-slate-700/80 hover:border-blue-500 active:scale-95 transition-all shadow-lg h-36 group">
+                <span class="text-4xl group-hover:scale-110 transition-transform">🌐</span>
+                <span class="font-bold text-xs uppercase tracking-wide text-gray-200 text-center">Gestión de Nodos</span>
+            </button>
+
+            <!-- Botón 2: Gestión de Stock -->
+            <button id="btn-stock" onclick="abrirModulo('index_stock.html')" class="hidden bg-slate-800 border border-slate-700 p-6 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-slate-700/80 hover:border-emerald-500 active:scale-95 transition-all shadow-lg h-36 group">
+                <span class="text-4xl group-hover:scale-110 transition-transform">📦</span>
+                <span class="font-bold text-xs uppercase tracking-wide text-gray-200 text-center">Gestión de Stock</span>
+            </button>
+
+            <!-- Botón 3: Preventas -->
+            <button id="btn-preventas" onclick="abrirModulo('index_preventas.html')" class="hidden bg-slate-800 border border-slate-700 p-6 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-slate-700/80 hover:border-amber-500 active:scale-95 transition-all shadow-lg h-36 group">
+                <span class="text-4xl group-hover:scale-110 transition-transform">📊</span>
+                <span class="font-bold text-xs uppercase tracking-wide text-gray-200 text-center">Preventas</span>
+            </button>
+
+            <!-- Botón 4: Mandato de Instalación -->
+            <button id="btn-mandatos" onclick="abrirModulo('index_mandatos.html')" class="hidden bg-slate-800 border border-slate-700 p-6 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-slate-700/80 hover:border-purple-500 active:scale-95 transition-all shadow-lg h-36 group">
+                <span class="text-4xl group-hover:scale-110 transition-transform">✍️</span>
+                <span class="font-bold text-xs uppercase tracking-wide text-gray-200 text-center">Mandatos / OT</span>
+            </button>
+			<!-- 🆕 Botón 5: Reporte de Instalaciones (Solo Admin) -->
+            <button id="btn-reportes" onclick="abrirModulo('index_reportes_instalaciones.html')" class="hidden bg-slate-800 border border-slate-700 p-6 rounded-2xl flex flex-col items-center justify-center gap-3 hover:bg-slate-700/80 hover:border-cyan-500 active:scale-95 transition-all shadow-lg h-36 group">
+                <span class="text-4xl group-hover:scale-110 transition-transform">📋</span>
+                <span class="font-bold text-xs uppercase tracking-wide text-gray-200 text-center">Reporte Instalaciones</span>
+            </button>
+			
+        </main>
+
+        <footer class="text-center p-3 text-[11px] text-gray-500 bg-gray-950 border-t border-gray-800">
+            &copy; 2026 INFRATEC Sistemas. Seguridad de Datos por Roles Activa.
+        </footer>
+    </div>
+
+    <!-- ========================================== -->
+    <!-- 3. CONTENEDOR DE LA APP ACTIVA (IFRAME)   -->
+    <!-- ========================================== -->
+    <div id="seccion-pantalla-modulo" class="hidden min-h-screen flex flex-col">
+        <div class="bg-gray-950 p-2 border-b border-gray-800 flex justify-between items-center px-4">
+            <button onclick="volverAlPanelPrincipal()" class="bg-gray-800 hover:bg-gray-700 border border-gray-700 text-gray-300 font-bold px-3 py-1.5 rounded text-xs uppercase tracking-wider transition-colors flex items-center gap-1">
+                ⬅ Volver al Menú
+            </button>
+            <span id="modulo-titulo-header" class="text-xs text-blue-400 font-mono uppercase tracking-widest font-semibold">Módulo Activo</span>
+        </div>
+        <!-- Iframe de ejecución aislada en terreno -->
+<!-- Agregamos allow-modals para que el navegador permita los carteles de confirmación o alerta -->
+<!-- Agregamos allow-downloads para permitir la descarga de archivos CSV/Excel desde las sub-apps -->
+<iframe id="iframe-modulo" 
+        class="w-full flex-grow border-none bg-gray-900" 
+        src="" 
+        allow="geolocation *; camera *; microphone *" 
+        sandbox="allow-same-origin allow-scripts allow-forms allow-popups allow-modals allow-downloads">
+</iframe>
+    </div>
+<!-- ========================================== -->
+    <!-- 4. LÓGICA DE CONTROL DE ROLES E IFRAMES    -->
+    <!-- ========================================== -->
+    <script>
+        // Inicialización estricta del cliente de Supabase
+        const SUPABASE_URL = "https://axrvxucudcibnmnoccml.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_txuzeYtx0EEy_BRFBQ8Ikg_g5ovjQM_"; 
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY, {
+            auth: { persistSession: true, autoRefreshToken: true }
+        });
+
+        let usuarioMapeadoConRol = null; // Guardamos el rol en memoria para no re-consultar
+
+        // 🔑 FUNCIÓN DE INICIO DE SESIÓN QUE FALTABA
+        async function iniciarSesionPortal() {
+            const emailInput = document.getElementById('login-email').value.trim();
+            const passwordInput = document.getElementById('login-password').value.trim();
+            const btnLogin = document.getElementById('btn-login');
+
+            if (!emailInput || !passwordInput) {
+                alert("Por favor, ingrese email y contraseña.");
+                return;
+            }
+
+            try {
+                btnLogin.innerText = "INGRESANDO...";
+                btnLogin.disabled = true;
+
+                const { data, error } = await db.auth.signInWithPassword({
+                    email: emailInput,
+                    password: passwordInput
+                });
+
+                if (error) throw error;
+
+                // El cambio de estado activa automaticamente 'onAuthStateChange'
+            } catch (err) {
+                alert("Error de autenticación: " + err.message);
+            } finally {
+                btnLogin.innerText = "INGRESAR AL PORTAL";
+                btnLogin.disabled = false;
+            }
+        }
+
+        // Listener nativo: SOLO actúa si cambia el estado real de la sesión (Login/Logout)
+        db.auth.onAuthStateChange((event, session) => {
+            if (event === 'SIGNED_IN' || event === 'INITIAL_SESSION') {
+                if (!usuarioMapeadoConRol) {
+                    evaluarAccesosSegunRol(session);
+                }
+            } else if (event === 'SIGNED_OUT') {
+                usuarioMapeadoConRol = null;
+                evaluarAccesosSegunRol(null);
+            }
+        });
+
+        // Evaluación de Seguridad Ajustada
+        async function evaluarAccesosSegunRol(session) {
+            const loginView = document.getElementById('seccion-login');
+            const menuView = document.getElementById('seccion-menu');
+            const appView = document.getElementById('seccion-pantalla-modulo');
+
+            if (!session) {
+                loginView.classList.remove('hidden');
+                menuView.classList.add('hidden');
+                appView.classList.add('hidden');
+                document.getElementById('iframe-modulo').src = "";
+                return;
+            }
+
+            try {
+                // Buscamos el rol mapeado en Postgres sólo si no lo tenemos ya
+                const { data: perfil, error } = await db
+                    .from('perfiles')
+                    .select('rol, empresa_id')
+                    .eq('id', session.user.id)
+                    .maybeSingle();
+
+                if (error || !perfil) {
+                    alert("Tu usuario no tiene un perfil configurado en el sistema.");
+                    await db.auth.signOut();
+                    return;
+                }
+
+                usuarioMapeadoConRol = perfil.rol ? perfil.rol.toLowerCase() : '';
+
+                // Seteamos la UI de cabecera
+                document.getElementById('usuario-info').innerText = `👤 Operador: ${session.user.email}`;
+                document.getElementById('usuario-rol').innerText = usuarioMapeadoConRol;
+
+                // Ocultamos login y desplegamos menú general
+                loginView.classList.add('hidden');
+                menuView.classList.remove('hidden');
+
+                // Reseteamos visibilidad de los botones
+                document.getElementById('btn-nodos').classList.add('hidden');
+                document.getElementById('btn-stock').classList.add('hidden');
+                document.getElementById('btn-preventas').classList.add('hidden');
+                document.getElementById('btn-mandatos').classList.add('hidden');
+                document.getElementById('btn-reportes').classList.add('hidden');
+
+                // COMPROBACIÓN RESTRICCIONES
+                if (usuarioMapeadoConRol === 'admin') {
+                    document.getElementById('btn-nodos').classList.remove('hidden');
+                    document.getElementById('btn-stock').classList.remove('hidden');
+                    document.getElementById('btn-preventas').classList.remove('hidden');
+                    document.getElementById('btn-mandatos').classList.remove('hidden');
+                    document.getElementById('btn-reportes').classList.remove('hidden');
+                } else if (usuarioMapeadoConRol === 'consumidor') {
+                    document.getElementById('btn-nodos').classList.remove('hidden');
+                    document.getElementById('btn-mandatos').classList.remove('hidden');
+                } else if (usuarioMapeadoConRol === 'vendedor') {
+                    document.getElementById('btn-preventas').classList.remove('hidden');
+                }
+
+            } catch (err) {
+                console.error(err);
+                await db.auth.signOut();
+            }
+        }
+
+        // Navegación hacia las sub-aplicaciones sin alterar el AuthState
+        function abrirModulo(urlArchivo) {
+            document.getElementById('seccion-menu').classList.add('hidden');
+            document.getElementById('seccion-pantalla-modulo').classList.remove('hidden');
+            
+            // Inyectamos la URL al iframe de manera limpia
+            document.getElementById('iframe-modulo').src = urlArchivo;
+            
+            let cleanName = urlArchivo.replace('index_', '').replace('.html', '');
+            document.getElementById('modulo-titulo-header').innerText = `Módulo: ${cleanName}`;
+        }
+
+        // Retorno seguro al Dashboard sin tocar la sesión
+        function volverAlPanelPrincipal() {
+            document.getElementById('seccion-pantalla-modulo').classList.add('hidden');
+            document.getElementById('seccion-menu').classList.remove('hidden');
+            // Vaciamos el iframe para liberar memoria del cel
+            document.getElementById('iframe-modulo').src = ""; 
+        }
+
+        async function cerrarSesionPortal() {
+            if(confirm("¿Seguro que desea salir del ecosistema digital?")) {
+                await db.auth.signOut();
+            }
+        }
+    </script>
+</body>
+</html>

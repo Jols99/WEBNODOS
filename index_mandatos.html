@@ -1,0 +1,767 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INFRATEC - Registro de Instalación</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <style>
+        :root { 
+            --infratec: #1a3a40; 
+            --accent: #3ecf8e; 
+            --danger: #e74c3c; 
+            --warning: #f59e0b; 
+            --bg: #f0f2f5;
+        }
+        * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; }
+        body { background: var(--bg); margin: 0; padding: 0; }
+        
+        .header { background: var(--infratec); padding: 15px; text-align: center; color: white; position: relative; min-height: 60px; }
+        .header img { max-width: 120px; }
+        
+        .container { max-width: 600px; width: 95%; margin: 10px auto; background: white; border-radius: 15px; overflow: hidden; box-shadow: 0 4px 10px rgba(0,0,0,0.1); }
+        
+        /* Sección de carga inicial mientras se valida la sesión heredada */
+        #loading-section { padding: 60px 20px; text-align: center; color: #475569; }
+        #app-section { display: none; padding: 15px; }
+        
+        h2 { color: var(--infratec); margin-top: 0; font-size: 20px; text-align: center; }
+        
+        .segmento { background: #f8fafc; border: 1px solid #e2e8f0; padding: 15px; border-radius: 10px; margin-bottom: 15px; }
+        .segmento-titulo { font-size: 13px; font-weight: bold; color: var(--infratec); margin-bottom: 12px; border-bottom: 2px solid var(--accent); display: inline-block; text-transform: uppercase; letter-spacing: 0.5px; }
+        
+        label { display: block; font-weight: bold; margin-bottom: 5px; font-size: 13px; color: #334155; }
+        input, select, textarea { width: 100%; padding: 12px; border-radius: 8px; border: 1px solid #cbd5e1; margin-bottom: 12px; font-size: 15px; background: white; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px rgba(62, 207, 142, 0.15); }
+        
+        input[type="file"] { padding: 8px; background: #fff; font-size: 13px; cursor: pointer; }
+        
+        .grid-2 { display: flex; gap: 10px; }
+        .grid-2 > div { flex: 1; }
+        
+        .main-btn { width: 100%; padding: 15px; border: none; border-radius: 8px; font-weight: bold; color: white; cursor: pointer; display: block; font-size: 16px; transition: background 0.2s; }
+        .btn-save { background: var(--accent); }
+        .btn-save:disabled { background: #cbd5e1; cursor: not-allowed; }
+        
+        textarea { resize: none; height: 80px; }
+
+        input:read-only, select:disabled { background: #e2e8f0; color: #475569; cursor: not-allowed; }
+
+        /* Spinner simple CSS */
+        .spinner {
+            border: 4px solid rgba(0, 0, 0, 0.1);
+            width: 36px;
+            height: 36px;
+            border-radius: 50%;
+            border-left-color: var(--infratec);
+            animation: spin 1s linear infinite;
+            margin: 0 auto 15px auto;
+        }
+        @keyframes spin { 0% { transform: rotate(0deg); } 100% { transform: rotate(360deg); } }
+    </style>
+</head>
+<body>
+
+<div class="container">
+    <div class="header">
+        <img src="https://axrvxucudcibnmnoccml.supabase.co/storage/v1/object/public/imagenes_nodos/infratec.png" id="logo-img">
+    </div>
+
+    <!-- PANTALLA DE CARGA / ACCESO SILENCIOSO -->
+    <div id="loading-section">
+        <div class="spinner"></div>
+        <p>Verificando credenciales y cargando OTs...</p>
+    </div>
+
+    <div id="app-section">
+        <h2>Registro de Instalación</h2>
+
+        <!-- Selector de Órdenes de Trabajo Pendientes -->
+        <div class="segmento" style="background: #e0f2fe; border: 1px solid #bae6fd;">
+            <span class="segmento-titulo" style="color: #0369a1; border-color: #0284c7;">Asignación de OT</span>
+            <label style="color: #0369a1;">Selecciona la Orden de Trabajo a Realizar</label>
+            <select id="selector_ot" onchange="seleccionarOT()" style="border-color: #0284c7; font-weight: 500;">
+                <option value="">Cargando órdenes de trabajo pendientes...</option>
+            </select>
+            <div id="info-ot-seleccionada" style="display:none; margin-top: 5px;">
+                <button type="button" onclick="desbloquearFormularioOT()" style="background: var(--danger); color: white; border: none; padding: 6px 12px; border-radius: 6px; font-size: 11px; font-weight: bold; cursor: pointer;">
+                    🔄 Cambiar OT / Limpiar
+                </button>
+            </div>
+        </div>
+
+        <form id="installationForm" onsubmit="guardarInstalacion(event)">
+            
+            <div class="segmento">
+                <span class="segmento-titulo">Datos del Cliente</span>
+                
+                <label>Fecha de Instalación</label>
+                <input type="date" id="fecha_instalacion" required>
+                
+                <div class="grid-2">
+                    <div>
+                        <label>ID Cliente</label>
+                        <input type="text" id="id_cliente" placeholder="ID automático" required readonly>
+                    </div>
+                    <div>
+                        <label>Documento (DNI/CUIL)</label>
+                        <input type="text" id="documento_cliente" placeholder="Documento automático" required readonly>
+                    </div>
+                </div>
+                
+                <label>Nombre y Apellido</label>
+                <input type="text" id="nombre_apellido" placeholder="Nombre completo" required readonly>
+                
+                <label>Dirección de Instalación</label>
+                <input type="text" id="direccion" placeholder="Dirección guardada" required readonly>
+                
+                <label>Coordenadas GPS</label>
+                <div style="display: flex; gap: 10px; margin-bottom: 12px;">
+                    <input type="text" id="coordenadas_gps" placeholder="GPS automático" required style="margin-bottom: 0;" readonly>
+                    <button type="button" onclick="obtenerUbicacionGPS()" style="background: var(--infratec); color: white; border: none; padding: 0 15px; border-radius: 8px; font-weight: bold; cursor: pointer; font-size: 13px; white-space: nowrap;">
+                        📍 Capturar GPS
+                    </button>
+                </div>
+                <div class="grid-2">
+                    <div>
+                        <label>Teléfono Celular</label>
+                        <input type="tel" id="telefono" readonly>
+                    </div>
+                    <div>
+                        <label>Email</label>
+                        <input type="email" id="email_cliente" readonly>
+                    </div>
+                </div>
+            </div>
+
+            <div class="segmento">
+                <span class="segmento-titulo">Plan y Equipamiento</span>
+                
+                <div class="grid-2">
+                    <div>
+                        <label>Plan Contratado</label>
+                        <select id="plan_contratado" required disabled>
+                            <option value="100MB">100 Megas</option>
+                            <option value="300MB">300 Megas</option>
+                            <option value="600MB">600 Megas</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>CAJA NAP</label>
+                        <input type="text" id="caja_nap" placeholder="Ej: NAP-04-S1" required style="margin-bottom: 12px;">
+                    </div>
+					<div class="col-md-6 mb-3">
+						<label for="nro_precinto" class="form-label">Nº de Precinto <span class="text-danger">*</span></label>
+						<input type="text" 
+							   id="nro_precinto" 
+							   name="nro_precinto" 
+							   class="form-control" 
+							   placeholder="Ej: PRC-987654" 
+							   required>
+					</div>
+                </div>
+
+                <label>Caja (Puerto/Posición)</label>
+                <select id="puerto_caja" required></select>
+                
+                <label>Modelo ONU</label>
+                <select id="modelo_onu" required>
+                    <option value="">Cargando modelos...</option>
+                </select>
+                
+                <label>Señal de Cliente (dBm)</label>
+                <input type="text" id="senal_cliente" placeholder="Ej: -21.45" required>
+                
+                <label>Foto de la MAC del Equipo</label>
+                <input type="file" id="file_mac" accept="image/*" capture="camera" required>
+
+                <label>MAC S-N</label>
+                <input type="text" id="codigo_verificacion" placeholder="Ej: A47F2" maxlength="4" pattern="[A-Za-z0-9]{4}" title="Debe ingresar exactamente 4 caracteres alfanuméricos" required>
+            </div>
+
+            <div class="segmento">
+                <span class="segmento-titulo">Configuración WiFi</span>
+                <label>Nombre de RED (SSID)</label>
+                <input type="text" id="wifi_nombre" placeholder="Ej: INFRATEC_45215_2.4" required>
+                
+                <label>Contraseña de WiFi</label>
+                <input type="text" id="wifi_password" placeholder="Mínimo 8 caracteres" required>
+            </div>
+
+            <div class="segmento">
+                <span class="segmento-titulo">Estado y Administración</span>
+                
+                <div class="grid-2">
+                    <div>
+                        <label>Estado Final</label>
+                        <select id="estado_instalacion" required>
+                            <option value="pendiente">Pendiente</option>
+                            <option value="activa" selected>Activa</option>
+                            <option value="cancelada">Cancelada</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label>Forma de Pago</label>
+                        <select id="metodo_pago" required>
+                            <option value="efectivo">Efectivo</option>
+                            <option value="transferencia">Transferencia</option>
+                            <option value="QR">Código QR</option>
+                        </select>
+                    </div>
+                </div>
+                
+                <label>Comentarios / Observaciones</label>
+                <textarea id="comentarios" placeholder="Detalles de la instalación o materiales adicionales..."></textarea>
+            </div>
+
+            <div class="segmento">
+                <span class="segmento-titulo">Contrato de Comodato y Aceptación</span>
+                
+                <div style="font-size: 11px; color: #475569; background: #fff; padding: 10px; border-radius: 6px; border: 1px solid #cbd5e1; max-height: 100px; overflow-y: scroll; margin-bottom: 12px; text-align: justify;">
+                    <strong>TÉRMINOS Y CONDICIONES DE COMODATO:</strong> El cliente acepta recibir en carácter de comodato los equipos detallados en este formulario (ONU/Router) de propiedad exclusiva de INFRATEC. El cliente se compromete a conservar los mismos en perfecto estado y a restituirlos en caso de baja del servicio. El mal uso, daño o no devolución de los aparatos generará un cargo equivalente al valor de reposición de los mismos. El técnico deja constancia de que el servicio queda activo y validado con los parámetros de señal óptimos.
+                </div>
+
+                <div style="display: flex; align-items: center; margin-bottom: 10px;">
+                    <input type="checkbox" id="acepta_terminos" required style="width: auto; margin-bottom: 0; margin-right: 10px;">
+                    <label for="acepta_terminos" style="display: inline; font-size: 12px;">Acepto los términos del comodato y conformidad del servicio.</label>
+                </div>
+
+                <label>Firma del Cliente (Dibuje su firma abajo)</label>
+                <div style="background: white; border: 2px dashed #cbd5e1; border-radius: 8px; position: relative; width: 100%; height: 150px;">
+                    <canvas id="canvas_firma" style="position: absolute; left: 0; top: 0; width: 100%; height: 100%; touch-action: none; cursor: crosshair;"></canvas>
+                </div>
+                
+                <button type="button" onclick="limpiarFirma()" style="margin-top: 8px; background: #e2e8f0; border: 1px solid #cbd5e1; padding: 6px 12px; border-radius: 6px; font-size: 12px; cursor: pointer; font-weight: bold; color: #475569;">
+                    ❌ Borrar y Reintentar Firma
+                </button>
+            </div>
+            <button type="submit" id="btnSubmit" class="main-btn btn-save" disabled>SELECCIONE UNA OT PARA EMPEZAR</button>
+        </form>
+    </div>
+</div>
+
+<script>
+let infoTecnico = { empresa_id: null, id: null, email: "" }; 
+let canvas, ctx, dibujando = false;
+let ordenesTrabajoCargadas = []; 
+let otSeleccionadaId = null; 
+
+const db = supabase.createClient(
+    'https://axrvxucudcibnmnoccml.supabase.co', 
+    'sb_publishable_txuzeYtx0EEy_BRFBQ8Ikg_g5ovjQM_',
+    { auth: { persistSession: true, autoRefreshToken: true } }
+);
+
+function obtenerUbicacionGPS() {
+    const inputGps = document.getElementById('coordenadas_gps');
+    if (!navigator.geolocation) {
+        return alert("Tu navegador o celular no soporta la obtención de geolocalización.");
+    }
+
+    const opciones = { enableHighAccuracy: true, timeout: 10000, maximumAge: 0 };
+    inputGps.placeholder = "Obteniendo ubicación exacta...";
+
+    navigator.geolocation.getCurrentPosition(
+        (posicion) => {
+            const lat = posicion.coords.latitude.toFixed(6);
+            const lng = posicion.coords.longitude.toFixed(6);
+            inputGps.value = `${lat}, ${lng}`;
+        },
+        (error) => {
+            console.error("Error GPS:", error);
+            inputGps.placeholder = "Ej: -24.7855, -65.4112";
+            alert("No se pudo obtener el GPS de forma automática. Intentá de nuevo o ingresalo a mano.");
+        },
+        opciones
+    );
+}
+
+async function init() {
+    const selectPuerto = document.getElementById('puerto_caja');
+    if (selectPuerto && selectPuerto.children.length === 0) {
+        for (let i = 1; i <= 16; i++) {
+            let opt = document.createElement('option');
+            opt.value = i; opt.innerText = `Puerto ${i}`;
+            selectPuerto.appendChild(opt);
+        }
+    }
+    
+    document.getElementById('fecha_instalacion').value = new Date().toISOString().substring(0, 10);
+
+    document.getElementById('codigo_verificacion').addEventListener('input', function (e) {
+        this.value = this.value.toUpperCase().replace(/[^A-Z0-9]/g, '');
+    });
+
+    // Validamos de inmediato la sesión existente del index principal
+    await validarSesionExistente();
+}
+
+async function validarSesionExistente() {
+    const loader = document.getElementById('loading-section');
+    const appSec = document.getElementById('app-section');
+
+    try {
+        // Obtenemos la sesión que Supabase tenga guardada en localStorage
+        const { data: { session }, error: sessionError } = await db.auth.getSession();
+
+        if (sessionError || !session) {
+            alert("Sesión no detectada. Por favor ingrese desde el menú principal.");
+            window.location.href = "index.html"; // Redirección automática si intenta entrar directo
+            return;
+        }
+
+        // Si hay sesión, recuperamos los detalles del perfil del técnico
+        const { data: perfil, error: perfilError } = await db
+            .from('perfiles')
+            .select('empresa_id, empresas(nombre, logo_url)')
+            .eq('id', session.user.id)
+            .maybeSingle();
+
+        if (perfilError || !perfil) {
+            alert("No se encontró el perfil de técnico asignado.");
+            window.location.href = "index.html";
+            return;
+        }
+
+        // Seteamos la información local
+        infoTecnico.empresa_id = perfil.empresa_id;
+        infoTecnico.id = session.user.id;
+        infoTecnico.email = session.user.email; 
+
+        if (perfil.empresas?.logo_url) {
+            document.getElementById('logo-img').src = perfil.empresas.logo_url;
+        }
+
+        // Mostramos la interfaz de trabajo
+        loader.style.display = 'none';
+        appSec.style.display = 'block';
+        
+        setTimeout(() => { inicializarCanvasFirma(); }, 100);
+        await cargarModelosOnu(perfil.empresa_id);
+        await cargarOrdenesTrabajoPendientes(perfil.empresa_id);
+
+    } catch (err) {
+        console.error("Error validando sesión:", err);
+        window.location.href = "index.html";
+    }
+}
+
+document.addEventListener("DOMContentLoaded", function() {
+    init();
+});
+
+// ==========================================
+// CONTROL DE ORDENES DE TRABAJO (OT)
+// ==========================================
+
+async function cargarOrdenesTrabajoPendientes(empresaId) {
+    const selectOt = document.getElementById('selector_ot');
+    selectOt.innerHTML = '<option value="">Buscando órdenes pendientes...</option>';
+    
+    try {
+        const { data, error } = await db
+            .from('ordenes_trabajo')
+            .select('*')
+            .eq('empresa_id', empresaId)
+            .eq('estado', 'pendiente')
+            .order('created_at', { ascending: false });
+
+        if (error) throw error;
+
+        ordenesTrabajoCargadas = data || [];
+        selectOt.innerHTML = '<option value="">-- SELECCIONE UNA ORDEN DE TRABAJO --</option>';
+        
+        if (ordenesTrabajoCargadas.length === 0) {
+            selectOt.innerHTML = '<option value="">⚠️ No hay órdenes de trabajo pendientes</option>';
+            return;
+        }
+
+        ordenesTrabajoCargadas.forEach(ot => {
+            selectOt.innerHTML += `<option value="${ot.id}">ID ISP: ${ot.id_cliente} - ${ot.nombre_apellido}</option>`;
+        });
+
+    } catch (err) {
+        console.error("Error al cargar OTs:", err);
+        selectOt.innerHTML = '<option value="">⚠️ Error de carga. Reintente.</option>';
+    }
+}
+
+function seleccionarOT() {
+    const select = document.getElementById('selector_ot');
+    const otId = select.value;
+    const btnSubmit = document.getElementById('btnSubmit');
+
+    if (!otId) {
+        desbloquearFormularioOT();
+        return;
+    }
+
+    const ot = ordenesTrabajoCargadas.find(item => item.id == otId);
+    if (!ot) return;
+
+    otSeleccionadaId = ot.id;
+
+    document.getElementById('id_cliente').value = ot.id_cliente || '';
+    document.getElementById('documento_cliente').value = ot.documento_cliente || '';
+    document.getElementById('nombre_apellido').value = ot.nombre_apellido || '';
+    document.getElementById('direccion').value = ot.direccion || '';
+    document.getElementById('coordenadas_gps').value = ot.coordenadas_gps || '';
+    document.getElementById('telefono').value = ot.telefono || '';
+    document.getElementById('email_cliente').value = ot.email_cliente || '';
+    
+    const planSelect = document.getElementById('plan_contratado');
+    if (ot.plan_contratado) {
+        if (ot.plan_contratado.toLowerCase().includes("100")) planSelect.value = "100MB";
+        else if (ot.plan_contratado.toLowerCase().includes("300")) planSelect.value = "300MB";
+        else if (ot.plan_contratado.toLowerCase().includes("600")) planSelect.value = "600MB";
+    }
+
+    document.getElementById('wifi_nombre').value = `INFRATEC_${ot.id_cliente || 'WIFI'}_2.4`;
+    document.getElementById('info-ot-seleccionada').style.display = "block";
+    
+    btnSubmit.disabled = false;
+    btnSubmit.innerText = "REGISTRAR INSTALACIÓN";
+}
+
+function desbloquearFormularioOT() {
+    otSeleccionadaId = null;
+    document.getElementById('installationForm').reset();
+    limpiarFirma();
+    
+    document.getElementById('id_cliente').value = '';
+    document.getElementById('documento_cliente').value = '';
+    document.getElementById('nombre_apellido').value = '';
+    document.getElementById('direccion').value = '';
+    document.getElementById('coordenadas_gps').value = '';
+    document.getElementById('telefono').value = '';
+    document.getElementById('email_cliente').value = '';
+    document.getElementById('wifi_nombre').value = '';
+
+    document.getElementById('selector_ot').value = '';
+    document.getElementById('info-ot-seleccionada').style.display = "none";
+    
+    const btnSubmit = document.getElementById('btnSubmit');
+    btnSubmit.disabled = true;
+    btnSubmit.innerText = "SELECCIONE UNA OT PARA EMPEZAR";
+}
+
+
+async function cargarModelosOnu(empresaId) {
+    const selectOnu = document.getElementById('modelo_onu');
+    try {
+        const { data, error } = await db
+            .from('param_onus')
+            .select('modelo')
+            .eq('empresa_id', empresaId)
+            .order('modelo');
+
+        if (error) throw error;
+        selectOnu.innerHTML = '';
+        if(data.length === 0) {
+            selectOnu.innerHTML = '<option value="Genérico">ONU Estándar 2.4/5.8</option>';
+            return;
+        }
+        data.forEach(item => {
+            selectOnu.innerHTML += `<option value="${item.modelo}">${item.modelo}</option>`;
+        });
+    } catch(e) {
+        selectOnu.innerHTML = '<option value="Genérico">ONU Estándar (Fallback)</option>';
+    }
+}
+
+// ==========================================
+// ENVIO Y RESPALDO POR MAIL
+// ==========================================
+
+async function guardarInstalacion(e) {
+    e.preventDefault();
+    const btn = document.getElementById('btnSubmit');
+    
+    if (!otSeleccionadaId) {
+        return alert("Por favor, selecciona una Orden de Trabajo del menú superior antes de continuar.");
+    }
+
+    const codVerif = document.getElementById('codigo_verificacion').value;
+    if(codVerif.length !== 4) {
+        return alert("El código de verificación debe tener exactamente 4 caracteres.");
+    }
+    
+    if (canvasEstaVacio()) {
+        return alert("Por favor, solicite la firma del cliente antes de guardar.");
+    }
+
+    btn.disabled = true;
+    btn.innerText = "Procesando y Subiendo...";
+
+    try {
+        const urlFotoMac = await subirFotoMacOptimizada();
+        if(!urlFotoMac) throw new Error("La foto de la MAC falló al subirse.");
+
+        const urlFirma = await subirFirmaStorage();
+        if(!urlFirma) throw new Error("La firma del cliente no pudo guardarse.");
+
+        const payload = {
+            empresa_id: infoTecnico.empresa_id,
+            tecnico_id: infoTecnico.id,
+            fecha_instalacion: document.getElementById('fecha_instalacion').value,
+            id_cliente: document.getElementById('id_cliente').value,
+            documento_cliente: document.getElementById('documento_cliente').value,
+            nombre_apellido: document.getElementById('nombre_apellido').value,
+            direccion: document.getElementById('direccion').value,
+            coordenadas_gps: document.getElementById('coordenadas_gps').value,
+            telefono: document.getElementById('telefono').value,
+            email: document.getElementById('email_cliente').value,
+            plan_contratado: document.getElementById('plan_contratado').value,
+            caja_nap: document.getElementById('caja_nap').value, 
+            puerto_caja: parseInt(document.getElementById('puerto_caja').value), 
+            modelo_onu: document.getElementById('modelo_onu').value,
+            senal_cliente: parseFloat(document.getElementById('senal_cliente').value),
+            url_foto_mac: urlFotoMac,
+            codigo_verificacion: codVerif, 
+            url_firma_cliente: urlFirma, 
+            wifi_nombre: document.getElementById('wifi_nombre').value,
+            wifi_password: document.getElementById('wifi_password').value,
+            estado_instalacion: document.getElementById('estado_instalacion').value,
+            metodo_pago: document.getElementById('metodo_pago').value,
+            comentarios: document.getElementById('comentarios').value,
+			nro_precinto: document.getElementById('nro_precinto').value.trim()
+        };
+
+        const { error: insertError } = await db.from('instalaciones_clientes').insert([payload]);
+        if (insertError) throw insertError;
+
+        const { error: updateOTError } = await db
+            .from('ordenes_trabajo')
+            .update({ estado: 'completada' })
+            .eq('id', otSeleccionadaId);
+
+        if (updateOTError) {
+            console.warn("La instalación se guardó, pero no se pudo marcar la OT como completada:", updateOTError);
+        }
+
+
+// ==========================================
+        // ENVÍO DE MAIL CON LIMPIEZA DE DATOS Y DIAGNÓSTICO
+        // ==========================================
+        try {
+            // 1. Limpieza estricta de inputs de correo
+            const inputEmail = document.getElementById('email_cliente');
+            const emailCliente = (inputEmail && inputEmail.value) ? inputEmail.value.trim() : "";
+            const mailAdmin = "info@infratec.ar";
+            
+            let copiasOcultas = mailAdmin; 
+            const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+            
+            if (emailCliente !== "" && emailRegex.test(emailCliente)) {
+                copiasOcultas = `${emailCliente},${mailAdmin}`;
+            }
+
+            // 2. Función helper para sanitizar nulos provenientes de Supabase
+            const sanitizar = (valor, defecto = "No especificado") => {
+                if (valor === null || valor === undefined || valor === "") return defecto;
+                return String(valor).trim();
+            };
+
+            const urlFirmaValida = payload.url_firma_cliente?.startsWith('data:') ? "Error: Formato de firma" : payload.url_firma_cliente;
+            const urlMacValida = payload.url_foto_mac?.startsWith('data:') ? "Error: Formato de foto" : payload.url_foto_mac;
+
+            // 3. Estructura limpia garantizada (Sin valores NULL)
+            const cuerpoMail = {
+                "_subject": `📄 CONTRATO DE COMODATO Y ALTA DE SERVICIO - ID: ${sanitizar(payload.id_cliente)}`,
+                "_cc": copiasOcultas,
+
+                "=== DOCUMENTO DIGITAL ===": "CONTRATO DE COMODATO DE EQUIPAMIENTO - INFRATEC",
+                "Fecha de Emision": sanitizar(payload.fecha_instalacion),
+                "Numero de Cliente (ID)": sanitizar(payload.id_cliente),
+                
+                "--- DATOS DEL TITULAR (COMODATARIO) ---": "--------------------------------------------------",
+                "Nombre y Apellido": sanitizar(payload.nombre_apellido),
+                "DNI / CUIL": sanitizar(payload.documento_cliente),
+                "Domicilio de Instalacion": sanitizar(payload.direccion),
+                "Coordenadas GPS": sanitizar(payload.coordenadas_gps),
+                "Telefono Celular": sanitizar(payload.telefono, "No asignado"),
+                "Email Registrado": emailCliente || "No registrado",
+                
+                "--- DETALLE DEL EQUIPAMIENTO ---": "--------------------------------------------------",
+                "Plan Contratado": sanitizar(payload.plan_contratado),
+                "Modelo ONU / Router": sanitizar(payload.modelo_onu),
+                "Codigo MAC S-N": sanitizar(payload.codigo_verificacion),
+                "Caja NAP / Puerto": `${sanitizar(payload.caja_nap)} - Puerto ${sanitizar(payload.puerto_caja)}`,
+				"Numero de Precinto": sanitizar(datosInstalacion.nro_precinto, "Sin precinto"),
+                "Potencia de Senal Validada": `${sanitizar(payload.senal_cliente)} dBm`,
+                
+                "--- CONFIGURACION DE RED ENTREGADA ---": "--------------------------------------------------",
+                "Nombre de Red WiFi (SSID)": sanitizar(payload.wifi_nombre),
+                "Contrasena WiFi": sanitizar(payload.wifi_password),
+                "Metodo de Pago Inicial": sanitizar(payload.metodo_pago).toUpperCase(),
+
+                "--- TERMINOS Y CONDICIONES LEGALES ---": "--------------------------------------------------",
+                "CLAUSULA PRIMERA (Objeto)": "El cliente acepta recibir en caracter de comodato los equipos detallados...",
+                "CLAUSULA SEGUNDA (Conservacion)": "El comodatario se compromete a conservar los mismos en perfecto estado...",
+                "CLAUSULA TERCERA (Penalidades)": "El mal uso o no devolucion generara un cargo de reposicion...",
+                "CLAUSULA CUARTA (Conformidad)": "El cliente deja constancia de que el servicio queda activo y validado...",
+
+                "--- FIRMA Y VALIDACION DIGITAL ---": "--------------------------------------------------",
+                "Aceptacion de Terminos": "SI, EL CLIENTE ACEPTO LOS TERMINOS Y CONDICIONES ONLINE",
+                "Firma del Titular (URL)": sanitizar(urlFirmaValida),
+                "Evidencia Fotografica MAC": sanitizar(urlMacValida),
+                "Tecnico de Guardia": sanitizar(infoTecnico.email),
+                "Comentarios": sanitizar(payload.comentarios, "Sin observaciones particulares."),
+                
+                "_captcha": "false",
+                "_template": "table"
+            };
+
+            // 4. Ejecución del fetch
+            const respuestaServidor = await fetch("https://formsubmit.co/ajax/altas.fullfibra@gmail.com", {
+                method: "POST",
+                headers: { 
+                    "Content-Type": "application/json", 
+                    "Accept": "application/json" 
+                },
+                body: JSON.stringify(cuerpoMail)
+            });
+
+            const resultadoJSON = await respuestaServidor.json();
+
+            // 5. Verificación de respuesta real del servicio
+            if (!respuestaServidor.ok || resultadoJSON.success === "false" || resultadoJSON.success === false) {
+                console.error("Detalle del rebote de FormSubmit:", resultadoJSON);
+                alert("⚠️ Se guardó en la base de datos pero el correo fue rebotado.\nMotivo: " + (resultadoJSON.message || "Requiere activación de FormSubmit para este origen."));
+            } else {
+                console.log("✅ Mail despachado correctamente:", resultadoJSON);
+            }
+
+        } catch (mailErr) {
+            console.error("Error de conexión con FormSubmit:", mailErr);
+        }
+
+        alert("✅ ¡Instalación registrada y orden completada con éxito!");
+        desbloquearFormularioOT();
+        await cargarOrdenesTrabajoPendientes(infoTecnico.empresa_id);
+        
+    } catch(err) {
+        alert("Fallo al registrar en sistema: " + err.message);
+    } finally {
+        btn.disabled = false;
+    }
+}
+
+async function subirFirmaStorage() {
+    const dataURL = canvas.toDataURL("image/png");
+    const bucket = "imagenes_clientes";
+    const nombreArchivo = `${infoTecnico.empresa_id}/${Date.now()}_FIRMA_${document.getElementById('id_cliente').value}.png`;
+
+    try {
+        const res = await fetch(dataURL);
+        const blob = await res.blob();
+        const { error } = await db.storage.from(bucket).upload(nombreArchivo, blob, { contentType: 'image/png', cacheControl: '3600' });
+        if (error) throw error;
+
+        const { data: urlData } = db.storage.from(bucket).getPublicUrl(nombreArchivo);
+        return urlData.publicUrl;
+    } catch (err) {
+        return null;
+    }
+}
+
+async function subirFotoMacOptimizada() {
+    const fileInput = document.getElementById('file_mac');
+    if (!fileInput.files || fileInput.files.length === 0) return null;
+    
+    const file = fileInput.files[0];
+    const bucket = "imagenes_clientes";
+    const nombreArchivo = `${infoTecnico.empresa_id}/${Date.now()}_MAC_${file.name.replace(/\s+/g, '_')}`;
+
+    try {
+        const base64Comprimido = await new Promise((resolve) => {
+            const reader = new FileReader();
+            reader.onload = (e) => {
+                const img = new Image();
+                img.onload = () => {
+                    const canvas = document.createElement("canvas");
+                    const MAX_WIDTH = 1000; 
+                    let width = img.width;
+                    let height = img.height;
+                    
+                    if (width > MAX_WIDTH) { height *= MAX_WIDTH / width; width = MAX_WIDTH; }
+                    canvas.width = width; canvas.height = height;
+                    
+                    const ctx = canvas.getContext("2d");
+                    ctx.drawImage(img, 0, 0, width, height);
+                    resolve(canvas.toDataURL("image/jpeg", 0.65));
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        });
+
+        const res = await fetch(base64Comprimido);
+        const blob = await res.blob();
+        const { error } = await db.storage.from(bucket).upload(nombreArchivo, blob, { contentType: 'image/jpeg', cacheControl: '3600' });
+        if (error) throw error;
+
+        const { data: urlData } = db.storage.from(bucket).getPublicUrl(nombreArchivo);
+        return urlData.publicUrl;
+    } catch (err) {
+        return null;
+    }
+}
+
+function inicializarCanvasFirma() {
+    canvas = document.getElementById('canvas_firma');
+    ctx = canvas.getContext('2d');
+    
+    const rect = canvas.getBoundingClientRect();
+    canvas.width = rect.width;
+    canvas.height = rect.height;
+    
+    ctx.strokeStyle = "#1a3a40"; 
+    ctx.lineWidth = 3;
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+
+    canvas.addEventListener('mousedown', (e) => { dibujando = true; mapearTrazo(e); });
+    canvas.addEventListener('mousemove', mapearTrazo);
+    window.addEventListener('mouseup', () => { dibujando = false; ctx.beginPath(); });
+
+    canvas.addEventListener('touchstart', (e) => { 
+        dibujando = true; 
+        ctx.beginPath();
+        mapearTrazo(e.touches[0]); 
+    }, { passive: false });
+
+    canvas.addEventListener('touchmove', (e) => { 
+        if (!dibujando) return;
+        mapearTrazo(e.touches[0]); 
+        e.preventDefault(); 
+    }, { passive: false });
+
+    window.addEventListener('touchend', () => { 
+        dibujando = false; 
+        ctx.beginPath(); 
+    });
+}
+
+function mapearTrazo(e) {
+    if (!dibujando) return;
+    const rect = canvas.getBoundingClientRect();
+    const x = e.clientX - rect.left;
+    const y = e.clientY - rect.top;
+    ctx.lineTo(x, y);
+    ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+}
+
+function limpiarFirma() {
+    ctx.clearRect(0, 0, canvas.width, canvas.height);
+}
+
+function canvasEstaVacio() {
+    const buffer = new Uint32Array(ctx.getImageData(0, 0, canvas.width, canvas.height).data.buffer);
+    return !buffer.some(color => color !== 0);
+}
+</script>
+</body>
+</html>

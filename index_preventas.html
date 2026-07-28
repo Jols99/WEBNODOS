@@ -1,0 +1,661 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>INFRATEC - Registro de Preventa</title>
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen flex flex-col justify-between select-none">
+
+    <header class="bg-gray-800 p-3 text-center border-b border-gray-700 shadow-md">
+        <h1 class="text-base font-bold tracking-wider text-blue-400">MÓDULO DE PREVENTAS</h1>
+        <p id="vendedor-activo" class="text-[11px] text-yellow-400 mt-0.5 font-mono">Verificando rol y sesión...</p>
+    </header>
+
+    <!-- NAV DE PESTAÑAS (TABS) -->
+    <div class="bg-gray-800/50 border-b border-gray-800 flex justify-center gap-1 p-2 text-xs font-bold uppercase tracking-wider">
+        <button id="tab-registro" onclick="cambiarPestaña('registro')" class="bg-blue-600 text-white px-4 py-2 rounded-lg transition-all">
+            📝 Registrar
+        </button>
+        <button id="tab-grilla" onclick="cambiarPestaña('grilla')" class="bg-gray-700 hover:bg-gray-600 text-gray-300 px-4 py-2 rounded-lg transition-all">
+            📋 Historial
+        </button>
+        <!-- Pestaña exclusiva para Admin -->
+        <button id="tab-admin" onclick="cambiarPestaña('admin')" class="hidden bg-gray-700 hover:bg-gray-600 text-gray-300 px-4 py-2 rounded-lg transition-all border border-amber-500/30 text-amber-400">
+            ⚙️ Despacho OT
+        </button>
+    </div>
+
+    <main class="p-4 max-w-xl mx-auto w-full flex-grow">
+        
+        <!-- ========================================== -->
+        <!-- PESTAÑA 1: FORMULARIO DE REGISTRO          -->
+        <!-- ========================================== -->
+        <div id="vista-registro" class="block">
+            <form id="form-preventa" class="space-y-4 bg-gray-800 p-5 rounded-xl border border-gray-700 shadow-xl">
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Nombre y Apellido del Vecino</label>
+                    <input type="text" id="nombre_apellido" required class="w-full bg-gray-700 rounded p-2.5 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm">
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Teléfono</label>
+                        <input type="tel" id="telefono" required class="w-full bg-gray-700 rounded p-2.5 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm" placeholder="387...">
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">DNI / CUIL (Opcional)</label>
+                        <input type="text" id="dni_cuil" class="w-full bg-gray-700 rounded p-2.5 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Correo Electrónico (Opcional)</label>
+                    <input type="email" id="email_cliente" class="w-full bg-gray-700 rounded p-2.5 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm">
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Dirección / Domicilio</label>
+                    <input type="text" id="direccion" required class="w-full bg-gray-700 rounded p-2.5 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm mb-2" placeholder="Calle, Barrio, Manzana o Lote">
+                </div>
+
+                <!-- MEJORA 1: Campo GPS Digitable / Editable -->
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Ubicación GPS de la Casa</label>
+                    <div class="flex gap-2">
+                        <input type="text" id="coordenadas_gps" required 
+                               class="flex-grow bg-gray-700 rounded p-2.5 text-white border border-gray-600 text-xs font-mono focus:outline-none focus:border-blue-500 text-center shadow-inner" 
+                               placeholder="-24.7894,-65.4102 o toque Capturar">
+                        <button type="button" id="btn-gps" onclick="capturarGPS()" 
+                                class="bg-amber-600 hover:bg-amber-500 text-white font-bold px-4 rounded text-xs uppercase tracking-wider transition-colors flex items-center justify-center gap-1 min-w-[110px]">
+                            📍 Capturar
+                        </button>
+                    </div>
+                    <p id="gps-status" class="text-[11px] text-gray-400 mt-1">Puede ingresar las coordenadas manualmente o capturarlas con el GPS.</p>
+                </div>
+
+                <div class="grid grid-cols-2 gap-2">
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Plan de Interés</label>
+                        <select id="plan_interesado" required class="w-full bg-gray-700 rounded p-2.5 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm">
+                            <option value="">Seleccionar...</option>
+                            <option value="Plan Hogar 50M">Hogar 50 Mbps</option>
+                            <option value="Plan Fibra 100M">Fibra 100 Mbps</option>
+                            <option value="Plan Premium 300M">Premium 300 Mbps</option>
+                            <option value="Plan Premium 600M">Premium 600 Mbps</option>
+                            <option value="Plan Comercio">Comercio / Empresa</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Posible Contacto</label>
+                        <input type="date" id="fecha_contacto_instalacion" required class="w-full bg-gray-700 rounded p-2.5 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-xs font-semibold uppercase text-gray-400 mb-1">Observaciones / Comentarios</label>
+                    <textarea id="observaciones" rows="2" class="w-full bg-gray-700 rounded p-2.5 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-sm" placeholder="Ej: Prefiere que lo llamen de tarde..."></textarea>
+                </div>
+
+                <button type="submit" id="btn-registrar" class="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 px-4 rounded-lg shadow-lg active:scale-95 transition-transform text-sm uppercase tracking-wider">
+                    Registrar Preventa
+                </button>
+            </form>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 2: GRILLA HISTORIAL (VENDEDOR/ADMIN)-->
+        <!-- ========================================== -->
+        <div id="vista-grilla" class="hidden space-y-3">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-gray-400">Historial de Ventas Ingresadas</h3>
+            <div id="contenedor-historial" class="space-y-2 max-h-[70vh] overflow-y-auto pr-1">
+                <!-- Se inyecta dinámicamente -->
+            </div>
+        </div>
+
+        <!-- ========================================== -->
+        <!-- PESTAÑA 3: ADMIN PANEL - CONTROL DE OT    -->
+        <!-- ========================================== -->
+        <div id="vista-admin" class="hidden space-y-3">
+            <h3 class="text-sm font-bold uppercase tracking-wider text-amber-400">Bandeja de Despacho (Generador de OT)</h3>
+            <p class="text-[11px] text-gray-400">Asigne el número de cliente, usuario, clave y comentarios del sistema ISP para despachar la Orden de Trabajo técnica.</p>
+            <div id="contenedor-despacho-ot" class="space-y-3 max-h-[70vh] overflow-y-auto pr-1">
+                <!-- Se inyecta dinámicamente -->
+            </div>
+        </div>
+
+    </main>
+
+    <footer class="text-center p-2 text-[10px] text-gray-500 bg-gray-900 border-t border-gray-800">
+        &copy; 2026 INFRATEC Sistemas. Módulo de Sincronización Comercial.
+    </footer>
+
+<script>
+    // HARDWARE GPS
+    function capturarGPS() {
+        const gpsInput = document.getElementById('coordenadas_gps');
+        const gpsBtn = document.getElementById('btn-gps');
+        const gpsStatus = document.getElementById('gps-status');
+        if (!navigator.geolocation) return alert("❌ Tu navegador no soporta Geo-localización.");
+
+        gpsBtn.innerText = "⏳ ..."; gpsBtn.disabled = true;
+        gpsStatus.innerText = "Conectando satélites..."; gpsStatus.className = "text-[11px] text-yellow-400 mt-1";
+
+        navigator.geolocation.getCurrentPosition(
+            (pos) => {
+                gpsInput.value = `${pos.coords.latitude},${pos.coords.longitude}`;
+                gpsBtn.innerText = "✅ Fijado"; gpsBtn.disabled = false;
+                gpsBtn.className = "bg-green-600 text-white font-bold px-4 rounded text-xs uppercase tracking-wider min-w-[110px]";
+                gpsStatus.innerText = `📍 Coordenadas OK (+/- ${Math.round(pos.coords.accuracy)}m)`;
+                gpsStatus.className = "text-[11px] text-green-400 mt-1";
+            },
+            (error) => {
+                gpsBtn.innerText = "📍 Reintentar"; gpsBtn.disabled = false;
+                gpsStatus.innerText = "❌ Permiso denegado o ubicación no disponible.";
+                gpsStatus.className = "text-[11px] text-red-400 mt-1";
+            },
+            { enableHighAccuracy: true, timeout: 15000 }
+        );
+    }
+
+    // CONEXIÓN SUPABASE
+    const db = supabase.createClient(
+        "https://axrvxucudcibnmnoccml.supabase.co", 
+        "sb_publishable_txuzeYtx0EEy_BRFBQ8Ikg_g5ovjQM_"
+    );
+
+    let emailUsuarioActivo = "";
+    let rolUsuarioActivo = "";
+    let idEmpresaActiva = null;
+
+    // CONTROL DE SESIÓN Y ROLES (RESTAURADO A SU FUNCIONAMIENTO ORIGINAL)
+    async function verificarPerfilYRol() {
+        try {
+            const { data: { user } } = await db.auth.getUser();
+            if (!user) {
+                document.getElementById('vendedor-activo').innerText = "❌ Sesión requerida.";
+                return;
+            }
+            emailUsuarioActivo = user.email;
+
+            const { data: perfil } = await db
+                .from('perfiles')
+                .select('rol, empresa_id')
+                .eq('id', user.id)
+                .maybeSingle();
+
+            if (perfil) {
+                rolUsuarioActivo = perfil.rol ? perfil.rol.toLowerCase() : 'vendedor';
+                idEmpresaActiva = perfil.empresa_id; // 👈 Recupera idEmpresaActiva correctamente
+                document.getElementById('vendedor-activo').innerText = `👤 [${rolUsuarioActivo.toUpperCase()}] - ${user.email}`;
+                
+                if (rolUsuarioActivo === 'admin') {
+                    document.getElementById('tab-admin').classList.remove('hidden'); // 👈 Muestra la pestaña Despacho OT al cargar
+                }
+            }
+        } catch (err) {
+            console.error("Error al verificar perfil:", err);
+            document.getElementById('vendedor-activo').innerText = "❌ Error al validar usuario";
+        }
+    }
+
+    // INICIALIZACIÓN AUTOMÁTICA AL CARGAR EL DOM
+    window.addEventListener('DOMContentLoaded', async () => {
+        document.getElementById('fecha_contacto_instalacion').value = new Date().toISOString().substring(0, 10);
+        await verificarPerfilYRol(); // 👈 Se ejecuta inmediatamente al cargar la página
+    });
+
+    // MANEJO DE PESTAÑAS (VISTAS)
+    function cambiarPestaña(destino) {
+        document.getElementById('vista-registro').classList.add('hidden');
+        document.getElementById('vista-grilla').classList.add('hidden');
+        document.getElementById('vista-admin').classList.add('hidden');
+
+        document.getElementById('tab-registro').className = "bg-gray-700 text-gray-300 px-4 py-2 rounded-lg";
+        document.getElementById('tab-grilla').className = "bg-gray-700 text-gray-300 px-4 py-2 rounded-lg";
+        document.getElementById('tab-admin').className = "bg-gray-700 text-gray-300 px-4 py-2 rounded-lg border border-amber-500/30 text-amber-400";
+
+        if (destino === 'registro') {
+            document.getElementById('vista-registro').classList.remove('hidden');
+            document.getElementById('tab-registro').className = "bg-blue-600 text-white px-4 py-2 rounded-lg";
+        } else if (destino === 'grilla') {
+            document.getElementById('vista-grilla').classList.remove('hidden');
+            document.getElementById('tab-grilla').className = "bg-blue-600 text-white px-4 py-2 rounded-lg";
+            cargarHistorialGrilla();
+        } else if (destino === 'admin') {
+            document.getElementById('vista-admin').classList.remove('hidden');
+            document.getElementById('tab-admin').className = "bg-amber-600 text-white px-4 py-2 rounded-lg";
+            cargarBandejaAdminOT();
+        }
+    }
+
+    // GUARDADO DEL FORMULARIO DE REGISTRO
+    document.getElementById('form-preventa').addEventListener('submit', async (e) => {
+        e.preventDefault();
+        const btn = document.getElementById('btn-registrar');
+        const coordenadas = document.getElementById('coordenadas_gps').value.trim();
+        const statusWeb = document.getElementById('gps-status');
+
+        if (!coordenadas) {
+            statusWeb.innerText = "❌ Es obligatorio ingresar o capturar la ubicación GPS.";
+            statusWeb.className = "text-[11px] text-red-400 mt-1 font-bold";
+            return;
+        }
+
+        btn.disabled = true; btn.innerText = "Guardando en Base de Datos...";
+
+        const datosPreventa = {
+            vendedor_email: emailUsuarioActivo,
+            nombre_apellido: document.getElementById('nombre_apellido').value,
+            telefono: document.getElementById('telefono').value,
+            dni_cuil: document.getElementById('dni_cuil').value || null,
+            email_cliente: document.getElementById('email_cliente').value || null,
+            direccion: document.getElementById('direccion').value,
+            plan_interesado: document.getElementById('plan_interesado').value,
+            fecha_contacto_instalacion: document.getElementById('fecha_contacto_instalacion').value,
+            observaciones: document.getElementById('observaciones').value || null,
+            coordenadas_gps: coordenadas,
+            estado: 'Pendiente de Validacion'
+        };
+
+        const { error } = await db.from('preventas_infratec').insert([datosPreventa]);
+
+        if (error) {
+            statusWeb.innerText = "❌ Error al guardar: " + error.message;
+            statusWeb.className = "text-[11px] text-red-400 mt-1 font-bold";
+        } else {
+            statusWeb.innerText = "🚀 ¡Preventa guardada con éxito en el sistema!";
+            statusWeb.className = "text-[11px] text-green-400 mt-1 font-bold";
+            
+            document.getElementById('form-preventa').reset();
+            document.getElementById('fecha_contacto_instalacion').value = new Date().toISOString().substring(0, 10);
+            
+            document.getElementById('btn-gps').className = "bg-amber-600 text-white font-bold px-4 rounded text-xs uppercase tracking-wider min-w-[110px]";
+            document.getElementById('btn-gps').innerText = "📍 Capturar";
+        }
+        btn.disabled = false; btn.innerText = "Registrar Preventa";
+    });
+
+// CARGA PESTAÑA 2: HISTORIAL CON DATOS ISP Y WHATSAPP COMPLETO
+async function cargarHistorialGrilla() {
+    const contenedor = document.getElementById('contenedor-historial');
+    contenedor.innerHTML = "⏳ Cargando registros...";
+
+    try {
+        // 1. Consultar preventas
+        let consulta = db.from('preventas_infratec').select('*').order('id', { ascending: false });
+        if (rolUsuarioActivo !== 'admin') {
+            consulta = consulta.eq('vendedor_email', emailUsuarioActivo);
+        }
+
+        const { data: preventas, error } = await consulta;
+        if (error) throw error;
+
+        if (!preventas || preventas.length === 0) {
+            contenedor.innerHTML = "<p class='text-xs text-gray-500 text-center py-4'>No tenés preventas cargadas todavía.</p>";
+            return;
+        }
+
+        // 2. Traer las Órdenes de Trabajo asociadas para obtener los datos ISP
+        const { data: ordenes } = await db.from('ordenes_trabajo').select('*');
+
+        // Mapear OTs por nombre_apellido o referencia para cruzar los datos de forma rápida
+        const mapaOTs = {};
+        if (ordenes) {
+            ordenes.forEach(ot => {
+                // Se asocia por la combinación de cliente y dirección para precisión
+                const llave = `${ot.nombre_apellido}_${ot.direccion}`.toLowerCase().trim();
+                mapaOTs[llave] = ot;
+            });
+        }
+
+        contenedor.innerHTML = "";
+        preventas.forEach(p => {
+            const esVentaConfirmada = p.estado === 'Venta Confirmada';
+            let colorEstado = esVentaConfirmada ? 'text-green-400 border-green-500/30 bg-green-500/10' : 'text-yellow-400 border-yellow-500/30 bg-yellow-500/10';
+            
+            const nombreCliente = p.nombre_apellido.replace(/'|"/g, '');
+            const direccion = p.direccion.replace(/'|"/g, '');
+            const plan = p.plan_interesado.replace(/'|"/g, '');
+
+            // Buscar la OT asociada para extraer los datos ISP reales
+            const llaveBusqueda = `${p.nombre_apellido}_${p.direccion}`.toLowerCase().trim();
+            const otAsociada = mapaOTs[llaveBusqueda] || {};
+
+            // Recuperar datos ISP desde la OT (con fallbacks si están vacíos)
+            const idCliente = otAsociada.id_cliente || 'N/A';
+            const usuarioIsp = otAsociada.usuario_isp || 'No asignado';
+            const claveIsp = otAsociada.clave_isp || 'No asignada';
+            const comentarioIsp = otAsociada.comentario_isp || 'Sin comentarios';
+
+            let cardHTML = `
+                <div class="bg-gray-800 p-3.5 rounded-xl border border-gray-700 text-xs shadow-md space-y-1">
+                    <div class="flex justify-between items-center">
+                        <span class="font-bold text-gray-200 text-sm">${p.nombre_apellido}</span>
+                        <span class="border px-2 py-0.5 rounded-full text-[10px] uppercase font-mono ${colorEstado}">${p.estado || 'Pendiente'}</span>
+                    </div>
+                    <p class="text-gray-400"><strong class="text-gray-300">Dirección:</strong> ${p.direccion}</p>
+                    <p class="text-gray-400"><strong class="text-gray-300">Plan:</strong> ${p.plan_interesado} | <strong class="text-gray-300">Tel:</strong> ${p.telefono}</p>
+                    ${rolUsuarioActivo === 'admin' ? `<p class="text-[10px] text-blue-400 font-mono">Cargado por: ${p.vendedor_email}</p>` : ''}
+            `;
+
+            if (esVentaConfirmada) {
+                const telefonoTecnicoFijo = "+5493874874874"; 
+                
+                // Mensaje formateado con todos los datos técnicos para el técnico
+                const mensajeLimpio = 
+                    `*INFRATEC - NUEVA OT ASIGNADA*\n` +
+                    `----------------------------------\n` +
+                    `*N° Cliente ISP:* ${idCliente}\n` +
+                    `*Cliente:* ${nombreCliente}\n` +
+                    `*Dirección:* ${direccion}\n` +
+                    `*Plan:* ${plan}\n` +
+                    `----------------------------------\n` +
+                    `*DATOS TÉCNICOS ISP*\n` +
+                    `*Usuario:* ${usuarioIsp}\n` +
+                    `*Clave:* ${claveIsp}\n` +
+                    `*Obs ISP:* ${comentarioIsp}`;
+
+                const urlAppNativa = `whatsapp://send?phone=${telefonoTecnicoFijo}&text=${encodeURIComponent(mensajeLimpio)}`;
+
+                cardHTML += `
+                    <div class="pt-2 mt-1 border-t border-gray-700/50 flex justify-end">
+                        <a href="${urlAppNativa}" 
+                           class="bg-emerald-600 hover:bg-emerald-500 active:scale-95 text-white font-bold py-1.5 px-3 rounded-lg text-[11px] uppercase tracking-wider transition-all flex items-center gap-1.5 shadow inline-flex content-center">
+                            <svg class="w-3.5 h-3.5 fill-current" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
+                                <path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.475-.883-.788-1.48-1.761-1.653-2.059-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L0 24l6.335-1.662c1.746.953 3.71 1.455 5.703 1.456h.004c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413z"/>
+                            </svg>
+                            Notificar Técnico
+                        </a>
+                    </div>
+                `;
+            }
+
+            cardHTML += `</div>`;
+            contenedor.innerHTML += cardHTML;
+        });
+    } catch (err) {
+        contenedor.innerHTML = "❌ Error al cargar historial: " + err.message;
+    }
+}
+
+    // CARGA PESTAÑA 3: BANDEJA DE DESPACHO
+    async function cargarBandejaAdminOT() {
+        const contenedor = document.getElementById('contenedor-despacho-ot'); 
+        if (!contenedor) return;
+        
+        contenedor.innerHTML = '<div class="text-center py-4 text-gray-400">⏳ Buscando preventas pendientes...</div>';
+
+        try {
+            const { data, error } = await db
+                .from('preventas_infratec')
+                .select('*')
+                .eq('estado', 'Pendiente de Validacion')
+                .order('id', { ascending: true });
+
+            if (error) throw error;
+
+            if (!data || data.length === 0) {
+                contenedor.innerHTML = '<p class="text-xs text-emerald-400 text-center py-4 bg-emerald-950/20 border border-emerald-500/20 rounded-xl">✅ No hay preventas pendientes de validación.</p>';
+                return;
+            }
+
+            contenedor.innerHTML = '';
+
+            data.forEach(p => {
+                const div = document.createElement('div');
+                div.className = "bg-gray-800 p-4 rounded-xl border border-gray-700 text-xs space-y-3 shadow-lg mb-3";
+                div.id = 'fila-preventa-' + p.id;
+                div.setAttribute('data-gps', p.coordenadas_gps || '');
+                div.setAttribute('data-documento', p.dni_cuil || '');     
+                div.setAttribute('data-email', p.email_cliente || '');
+
+                const planesDisponibles = [
+                    { val: "Plan Hogar 50M", txt: "Hogar 50 Mbps" },
+                    { val: "Plan Fibra 100M", txt: "Fibra 100 Mbps" },
+                    { val: "Plan Premium 300M", txt: "Premium 300 Mbps" },
+                    { val: "Plan Premium 600M", txt: "Premium 600 Mbps" },
+                    { val: "Plan Comercio", txt: "Comercio / Empresa" }
+                ];
+
+                let opcionesSelect = '<option value="">Seleccionar...</option>';
+                planesDisponibles.forEach(opc => {
+                    const seleccionado = (p.plan_interesado === opc.val) ? 'selected' : '';
+                    opcionesSelect += '<option value="' + opc.val + '" ' + seleccionado + '>' + opc.txt + '</option>';
+                });
+
+                let html = '';
+                html += '<div class="flex justify-between items-start border-b border-gray-700 pb-2">';
+                html += '  <div>';
+                html += '     <span class="text-[10px] text-blue-400 font-mono block">Vendedor: ' + p.vendedor_email + '</span>';
+                html += '     <span class="text-[10px] text-gray-500 font-mono">GPS: ' + (p.coordenadas_gps || 'Sin registrar') + '</span>';
+                html += '  </div>';
+                html += '  <div class="flex gap-2 relative z-50">';
+                html += '     <button onclick="window.habilitarEdicionFila(\'' + p.id + '\')" id="btn-edit-' + p.id + '" class="text-[11px] bg-gray-700 hover:bg-gray-600 text-gray-200 px-2.5 py-1 rounded transition cursor-pointer relative z-50 block">✏️ Editar Datos</button>';
+                html += '     <button onclick="window.guardarEdicionFila(\'' + p.id + '\')" id="btn-save-' + p.id + '" class="text-[11px] bg-blue-600 hover:bg-blue-500 text-white px-2.5 py-1 rounded hidden transition font-bold cursor-pointer relative z-50">💾 Guardar Cambios</button>';
+                html += '  </div>';
+                html += '</div>';
+
+                html += '<div class="grid grid-cols-1 gap-2.5 text-xs">';
+                html += '  <div>';
+                html += '     <label class="text-[10px] text-gray-400 block font-semibold uppercase">Nombre y Apellido</label>';
+                html += '     <input type="text" id="edit-nombre-' + p.id + '" value="' + p.nombre_apellido + '" disabled class="w-full bg-transparent border-0 border-b border-transparent focus:border-blue-500 focus:ring-0 p-0 text-white disabled:text-gray-300 disabled:border-transparent transition text-sm font-bold" />';
+                html += '  </div>';
+                
+                html += '  <div class="grid grid-cols-2 gap-2">';
+                html += '    <div>';
+                html += '       <label class="text-[10px] text-gray-400 block font-semibold uppercase">Teléfono / Celular</label>';
+                html += '       <input type="text" id="edit-telefono-' + p.id + '" value="' + p.telefono + '" disabled class="w-full bg-transparent border-0 border-b border-transparent focus:border-blue-500 focus:ring-0 p-0 text-white disabled:text-gray-300 disabled:border-transparent transition font-mono" />';
+                html += '    </div>';
+                html += '    <div>';
+                html += '       <label class="text-[10px] text-gray-400 block font-semibold uppercase">Plan Solicitado</label>';
+                html += '       <select id="edit-plan-' + p.id + '" disabled class="w-full bg-transparent border-0 border-b border-transparent focus:border-blue-500 focus:ring-0 p-0 text-blue-400 disabled:text-blue-400 disabled:border-transparent transition font-bold text-xs appearance-none cursor-default disabled:pointer-events-none">';
+                html +=           opcionesSelect;
+                html += '       </select>';
+                html += '    </div>';
+                html += '  </div>';
+
+                html += '  <div>';
+                html += '     <label class="text-[10px] text-gray-400 block font-semibold uppercase">Dirección de Instalación</label>';
+                html += '     <input type="text" id="edit-direccion-' + p.id + '" value="' + p.direccion + '" disabled class="w-full bg-transparent border-0 border-b border-transparent focus:border-blue-500 focus:ring-0 p-0 text-white disabled:text-gray-300 disabled:border-transparent transition" />';
+                html += '  </div>';
+                
+                html += '  <div>';
+                html += '     <label class="text-[10px] text-gray-400 block font-semibold uppercase">Observaciones del Vendedor</label>';
+                html += '     <textarea id="edit-observaciones-' + p.id + '" disabled rows="1" class="w-full bg-transparent border-0 border-b border-transparent focus:border-blue-500 focus:ring-0 p-0 text-gray-300 disabled:text-gray-400 disabled:border-transparent resize-none transition italic">' + (p.observaciones || '') + '</textarea>';
+                html += '  </div>';
+                html += '</div>';
+
+                // BLOQUE DE CAMPOS ISP
+                html += '<div class="space-y-2 bg-gray-900/50 p-3 rounded-lg border border-gray-700/60 mt-2">';
+                html += '  <label class="block text-[10px] font-bold text-amber-400 uppercase tracking-wider">Datos del Sistema ISP Externo</label>';
+                
+                html += '  <div class="grid grid-cols-3 gap-2">';
+                html += '     <div>';
+                html += '        <label class="text-[9px] text-gray-400 block">N° Cliente ISP *</label>';
+                html += '        <input type="text" id="input-isp-' + p.id + '" placeholder="Ej: 45215" class="w-full bg-gray-700 rounded p-1.5 text-white border border-gray-600 focus:outline-none focus:border-amber-500 font-mono text-xs">';
+                html += '     </div>';
+                html += '     <div>';
+                html += '        <label class="text-[9px] text-gray-400 block">Usuario ISP</label>';
+                html += '        <input type="text" id="input-usuario-isp-' + p.id + '" placeholder="Usuario" class="w-full bg-gray-700 rounded p-1.5 text-white border border-gray-600 focus:outline-none focus:border-amber-500 text-xs">';
+                html += '     </div>';
+                html += '     <div>';
+                html += '        <label class="text-[9px] text-gray-400 block">Clave ISP</label>';
+                html += '        <input type="text" id="input-clave-isp-' + p.id + '" placeholder="Clave" class="w-full bg-gray-700 rounded p-1.5 text-white border border-gray-600 focus:outline-none focus:border-amber-500 text-xs">';
+                html += '     </div>';
+                html += '  </div>';
+
+                html += '  <div>';
+                html += '     <label class="text-[9px] text-gray-400 block">Comentario ISP (Máx 100 caracteres)</label>';
+                html += '     <input type="text" id="input-comentario-isp-' + p.id + '" maxlength="100" placeholder="Aclaraciones técnicas breves..." class="w-full bg-gray-700 rounded p-1.5 text-white border border-gray-600 focus:outline-none focus:border-amber-500 text-xs">';
+                html += '  </div>';
+
+                html += '  <button onclick="procesarDespachoConId(\'' + p.id + '\')" id="btn-ot-' + p.id + '" class="w-full mt-1 bg-amber-600 hover:bg-amber-500 text-white font-bold py-2 rounded text-[11px] uppercase tracking-wider transition-colors">Generar OT 🚀</button>';
+                html += '</div>';
+
+                div.innerHTML = html;
+                contenedor.appendChild(div);
+            });
+        } catch (err) {
+            console.error("Error cargando despacho:", err);
+            contenedor.innerHTML = '<div class="text-center py-4 text-red-400">❌ Error: ' + err.message + '</div>';
+        }
+    }
+
+    // INSERCIÓN DE OT (DESPACHO CORREGIDO)
+    async function despacharOrdenTrabajo(preventa) {
+        const btn = document.getElementById(`btn-ot-${preventa.id}`);
+        const nroIsp = preventa.nro_cliente_isp;
+
+        btn.disabled = true; btn.innerText = "Despachando...";
+
+        try {
+            // 1. Guardar en ordenes_trabajo con idEmpresaActiva y campos ISP
+            const { error: errorOT } = await db
+                .from('ordenes_trabajo')
+                .insert([{
+                    empresa_id: idEmpresaActiva || null,
+                    id_cliente: nroIsp,
+                    nombre_apellido: preventa.nombre_apellido,
+                    telefono: preventa.telefono,
+                    direccion: preventa.direccion,
+                    plan_contratado: preventa.plan_interesado,
+                    coordenadas_gps: preventa.coordenadas_gps,
+                    observaciones_preventa: preventa.observaciones,
+                    documento_cliente: preventa.dni_cuil,
+                    email_cliente: preventa.email_cliente,
+                    
+                    usuario_isp: preventa.usuario_isp || null,
+                    clave_isp: preventa.clave_isp || null,
+                    comentario_isp: preventa.comentario_isp || null,
+                    
+                    estado: 'pendiente'
+                }]);
+
+            if (errorOT) throw errorOT;
+
+            // 2. Solo actualizar estado en preventas_infratec
+            const { error: errorPrev } = await db
+                .from('preventas_infratec')
+                .update({ 
+                    estado: 'Venta Confirmada'
+                })
+                .eq('id', preventa.id);
+
+            if (errorPrev) throw errorPrev;
+
+            alert(`¡Orden de Trabajo Generada con éxito! Se asignó el Cliente N° ${nroIsp}.`);
+            cargarBandejaAdminOT();
+
+        } catch (e) {
+            console.error("Error en despacho administrativo:", e);
+            alert("Falló la operación de despacho: " + e.message);
+            btn.disabled = false; btn.innerText = "Generar OT 🚀";
+        }
+    }
+
+    function habilitarEdicionFila(id) {
+        document.getElementById('edit-nombre-' + id).disabled = false;
+        document.getElementById('edit-telefono-' + id).disabled = false;
+        document.getElementById('edit-direccion-' + id).disabled = false;
+        document.getElementById('edit-plan-' + id).disabled = false;
+        document.getElementById('edit-observaciones-' + id).disabled = false;
+
+        const selectPlan = document.getElementById('edit-plan-' + id);
+        if (selectPlan) {
+            selectPlan.classList.remove('disabled:pointer-events-none', 'cursor-default');
+            selectPlan.classList.add('cursor-pointer');
+        }
+
+        const inputsALiberar = [
+            'edit-nombre-' + id, 
+            'edit-telefono-' + id, 
+            'edit-direccion-' + id, 
+            'edit-plan-' + id, 
+            'edit-observaciones-' + id
+        ];
+        
+        inputsALiberar.forEach(inId => {
+            const elemento = document.getElementById(inId);
+            if (elemento) {
+                elemento.classList.remove('border-transparent');
+                elemento.classList.add('border-gray-500', 'bg-gray-900', 'px-2', 'py-1', 'rounded-md', 'focus:ring-1', 'focus:ring-blue-500');
+            }
+        });
+
+        document.getElementById('btn-edit-' + id).classList.add('hidden');
+        document.getElementById('btn-save-' + id).classList.remove('hidden');
+    }
+    window.habilitarEdicionFila = habilitarEdicionFila;
+
+    async function guardarEdicionFila(id) {
+        const btnSave = document.getElementById('btn-save-' + id);
+        if (!btnSave) return;
+
+        btnSave.disabled = true;
+        btnSave.innerText = "⏳ ...";
+
+        const datosModificables = {
+            nombre_apellido: document.getElementById('edit-nombre-' + id).value.trim(),
+            telefono: document.getElementById('edit-telefono-' + id).value.trim(),
+            direccion: document.getElementById('edit-direccion-' + id).value.trim(),
+            plan_interesado: document.getElementById('edit-plan-' + id).value, 
+            observaciones: document.getElementById('edit-observaciones-' + id).value.trim() || null
+        };
+
+        try {
+            const { error } = await db
+                .from('preventas_infratec')
+                .update(datosModificables)
+                .eq('id', id); 
+
+            if (error) throw error;
+            await cargarBandejaAdminOT();
+        } catch (err) {
+            console.error("Error al actualizar fila:", err);
+            alert("No se pudieron guardar los cambios: " + err.message);
+            btnSave.disabled = false;
+            btnSave.innerText = "💾 Guardar Cambios";
+        }
+    }
+    window.guardarEdicionFila = guardarEdicionFila;
+
+    async function procesarDespachoConId(id) {
+        const inputIsp = document.getElementById('input-isp-' + id);
+        const inputUsuario = document.getElementById('input-usuario-isp-' + id);
+        const inputClave = document.getElementById('input-clave-isp-' + id);
+        const inputComentario = document.getElementById('input-comentario-isp-' + id);
+
+        const nroIsp = inputIsp ? inputIsp.value.trim() : '';
+
+        if (!nroIsp) return alert("Por favor, ingrese el número de cliente devuelto por el sistema ISP.");
+
+        const fila = document.getElementById('fila-preventa-' + id);
+        const gpsOriginal = fila ? fila.getAttribute('data-gps') : '';
+        const documentoOriginal = fila ? fila.getAttribute('data-documento') : '';
+        const emailOriginal = fila ? fila.getAttribute('data-email') : '';
+
+        const preventaFalsa = {
+            id: id,
+            nombre_apellido: document.getElementById('edit-nombre-' + id).value.trim(),
+            telefono: document.getElementById('edit-telefono-' + id).value.trim(),
+            direccion: document.getElementById('edit-direccion-' + id).value.trim(),
+            plan_interesado: document.getElementById('edit-plan-' + id).value,
+            observaciones: document.getElementById('edit-observaciones-' + id).value.trim(),
+            coordenadas_gps: gpsOriginal,
+            dni_cuil: documentoOriginal,
+            email_cliente: emailOriginal,
+            
+            nro_cliente_isp: nroIsp,
+            usuario_isp: inputUsuario ? inputUsuario.value.trim() : '',
+            clave_isp: inputClave ? inputClave.value.trim() : '',
+            comentario_isp: inputComentario ? inputComentario.value.trim() : ''
+        };
+
+        await despacharOrdenTrabajo(preventaFalsa);
+    }
+</script>
+</body>
+</html>

@@ -1,0 +1,245 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Reporte de Instalaciones - INFRATEC</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Cliente Oficial de Supabase -->
+    <script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
+</head>
+<body class="bg-gray-900 text-gray-100 min-h-screen p-4 sm:p-6 font-sans">
+
+    <div class="max-w-7xl mx-auto space-y-6">
+
+        <!-- ENCABEZADO Y CONTROLES -->
+        <div class="flex flex-col md:flex-row md:items-center justify-between gap-4 bg-gray-800 p-5 rounded-2xl border border-gray-700 shadow-xl">
+            <div>
+                <h1 class="text-xl font-bold text-blue-400 tracking-wide uppercase flex items-center gap-2">
+                    📊 Auditoría & Reporte de Instalaciones
+                </h1>
+                <p class="text-xs text-gray-400 mt-1">
+                    Consulta de altas finalizadas, precintos asignados y valores de potencia óptica.
+                </p>
+            </div>
+            <div class="flex items-center gap-3">
+                <button onclick="cargarReportes()" class="bg-blue-600 hover:bg-blue-500 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow">
+                    🔄 Actualizar
+                </button>
+                <button onclick="exportarCSV()" class="bg-emerald-600 hover:bg-emerald-500 text-white px-4 py-2 rounded-xl text-xs font-bold uppercase tracking-wider transition-colors shadow">
+                    📥 Exportar CSV
+                </button>
+            </div>
+        </div>
+
+        <!-- TARJETAS DE MÉTRICAS -->
+        <div class="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            <div class="bg-gray-800 p-4 rounded-xl border border-gray-700 shadow">
+                <p class="text-xs text-gray-400 uppercase font-semibold">Total Registros</p>
+                <p id="metric-total" class="text-2xl font-black text-white mt-1">0</p>
+            </div>
+            <div class="bg-gray-800 p-4 rounded-xl border border-gray-700 shadow">
+                <p class="text-xs text-gray-400 uppercase font-semibold">Precintos Utilizados</p>
+                <p id="metric-precintos" class="text-2xl font-black text-emerald-400 mt-1">0</p>
+            </div>
+            <div class="bg-gray-800 p-4 rounded-xl border border-gray-700 shadow">
+                <p class="text-xs text-gray-400 uppercase font-semibold">Última Actualización</p>
+                <p id="metric-fecha" class="text-xs font-mono text-blue-300 mt-3">--:--</p>
+            </div>
+        </div>
+
+        <!-- BARRA DE FILTROS -->
+        <div class="bg-gray-800 p-4 rounded-xl border border-gray-700 shadow flex flex-col md:flex-row gap-4">
+            <div class="flex-grow">
+                <label class="block text-[10px] uppercase font-bold text-gray-400 mb-1">Buscar (Cliente / DNI / Precinto / MAC)</label>
+                <input type="text" id="input-busqueda" onkeyup="filtrarTabla()" placeholder="Escriba para filtrar..." class="w-full bg-gray-700 rounded-lg p-2.5 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-xs">
+            </div>
+            <div class="w-full md:w-48">
+                <label class="block text-[10px] uppercase font-bold text-gray-400 mb-1">Desde</label>
+                <input type="date" id="fecha-desde" onchange="cargarReportes()" class="w-full bg-gray-700 rounded-lg p-2 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-xs">
+            </div>
+            <div class="w-full md:w-48">
+                <label class="block text-[10px] uppercase font-bold text-gray-400 mb-1">Hasta</label>
+                <input type="date" id="fecha-hasta" onchange="cargarReportes()" class="w-full bg-gray-700 rounded-lg p-2 text-white border border-gray-600 focus:outline-none focus:border-blue-500 text-xs">
+            </div>
+        </div>
+
+        <!-- TABLA DE RESULTADOS -->
+        <div class="bg-gray-800 rounded-2xl border border-gray-700 shadow-xl overflow-hidden">
+            <div class="overflow-x-auto">
+                <table class="w-full text-left text-xs">
+                    <thead class="bg-gray-950 text-gray-400 uppercase font-semibold border-b border-gray-700">
+                        <tr>
+                            <th class="p-3.5">Fecha</th>
+                            <th class="p-3.5">Cliente / DNI</th>
+                            <th class="p-3.5">Caja NAP / Puerto</th>
+							<th class="p-3.5">Plan</th>
+                            <th class="p-3.5">Nº Precinto</th>
+                            <th class="p-3.5">Modelo / MAC</th>
+                            <th class="p-3.5">Potencia</th>
+                            <th class="p-3.5">Técnico</th>
+                        </tr>
+                    </thead>
+                    <tbody id="tabla-body" class="divide-y divide-gray-700/50 text-gray-200">
+                        <tr>
+                            <td colspan="7" class="text-center p-8 text-gray-400">Cargando instalaciones...</td>
+                        </tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+
+    </div>
+
+    <!-- SCRIPT DE LÓGICA Y CONEXIÓN SUPABASE -->
+    <script>
+        const SUPABASE_URL = "https://axrvxucudcibnmnoccml.supabase.co";
+        const SUPABASE_ANON_KEY = "sb_publishable_txuzeYtx0EEy_BRFBQ8Ikg_g5ovjQM_";
+        const db = supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY);
+
+        let instalacionesGlobales = [];
+
+        document.addEventListener("DOMContentLoaded", () => {
+            cargarReportes();
+        });
+
+        async function cargarReportes() {
+            const tbody = document.getElementById("tabla-body");
+            tbody.innerHTML = `<tr><td colspan="7" class="text-center p-8 text-gray-400">Consultando base de datos...</td></tr>`;
+
+            try {
+                let query = db
+                    .from("instalaciones_clientes")
+                    .select("*")
+                    .order("created_at", { ascending: false });
+
+                const desde = document.getElementById("fecha-desde").value;
+                const hasta = document.getElementById("fecha-hasta").value;
+
+                if (desde) query = query.gte("created_at", `${desde}T00:00:00`);
+                if (hasta) query = query.lte("created_at", `${hasta}T23:59:59`);
+
+                const { data, error } = await query;
+
+                if (error) throw error;
+
+                instalacionesGlobales = data || [];
+                actualizarMetricas(instalacionesGlobales);
+                renderizarTabla(instalacionesGlobales);
+
+            } catch (err) {
+                console.error("Error al obtener reportes:", err);
+                tbody.innerHTML = `<tr><td colspan="7" class="text-center p-8 text-red-400 font-bold">Error al cargar registros. Revisa la consola.</td></tr>`;
+            }
+        }
+
+function renderizarTabla(lista) {
+    const tbody = document.getElementById("tabla-body");
+    tbody.innerHTML = "";
+
+    if (lista.length === 0) {
+        tbody.innerHTML = `<tr><td colspan="8" class="text-center p-8 text-gray-400">No se encontraron registros de instalaciones.</td></tr>`;
+        return;
+    }
+
+    lista.forEach(item => {
+        const fechaFmt = item.created_at ? new Date(item.created_at).toLocaleString("es-AR") : "N/A";
+        
+        // 🎯 Mapeo directo con los nombres reales de la tabla
+        const nombreCliente = item.nombre_apellido || 'Sin Nombre';
+        const dniCliente = item.documento_cliente || 'S/D';
+        const planContratado = item.plan_contratado || item.plan || 'N/A';
+
+        const precinto = item.nro_precinto && item.nro_precinto.trim() !== "" 
+            ? `<span class="bg-emerald-900/60 text-emerald-300 border border-emerald-700 px-2 py-0.5 rounded font-mono text-[11px]">${item.nro_precinto}</span>`
+            : `<span class="text-gray-500 italic">Sin precinto</span>`;
+
+        const tr = document.createElement("tr");
+        tr.className = "hover:bg-gray-700/40 transition-colors";
+        tr.innerHTML = `
+            <td class="p-3.5 whitespace-nowrap text-gray-400 font-mono">${fechaFmt}</td>
+            <td class="p-3.5">
+                <div class="font-bold text-gray-100">${nombreCliente}</div>
+                <div class="text-[10px] text-gray-400 font-mono">DNI: ${dniCliente}</div>
+            </td>
+            <td class="p-3.5">
+                <span class="font-mono text-blue-300">${item.caja_nap || 'N/A'}</span>
+                <span class="text-gray-400 text-[10px]"> (P: ${item.puerto_caja || '-'})</span>
+            </td>
+            <td class="p-3.5 font-semibold text-purple-300">${planContratado}</td>
+            <td class="p-3.5">${precinto}</td>
+            <td class="p-3.5">
+                <div class="text-gray-300">${item.modelo_onu || 'N/A'}</div>
+                <div class="text-[10px] text-gray-400 font-mono">${item.codigo_verificacion || ''}</div>
+            </td>
+            <td class="p-3.5 font-mono text-amber-300">${item.senal_cliente ? item.senal_cliente + ' dBm' : 'N/A'}</td>
+            <td class="p-3.5 text-gray-300">${item.tecnico_nombre || item.tecnico || 'N/A'}</td>
+        `;
+        tbody.appendChild(tr);
+    });
+}
+
+function filtrarTabla() {
+    const termino = document.getElementById("input-busqueda").value.toLowerCase().trim();
+    
+    const filtrados = instalacionesGlobales.filter(item => {
+        const cliente = (item.nombre_apellido || "").toLowerCase();
+        const dni = (item.documento_cliente || "").toLowerCase();
+        const precinto = (item.nro_precinto || "").toLowerCase();
+        const mac = (item.codigo_verificacion || "").toLowerCase();
+        const plan = (item.plan_contratado || item.plan || "").toLowerCase();
+        
+        return cliente.includes(termino) || dni.includes(termino) || precinto.includes(termino) || mac.includes(termino) || plan.includes(termino);
+    });
+
+    renderizarTabla(filtrados);
+}
+
+function exportarCSV() {
+    if (instalacionesGlobales.length === 0) {
+        alert("No hay datos cargados para exportar.");
+        return;
+    }
+
+    let csv = "Fecha,Cliente,DNI,Caja NAP,Puerto,Plan,Nro Precinto,Modelo ONU,MAC,Potencia dBm,Tecnico\n";
+
+    instalacionesGlobales.forEach(i => {
+        const fecha = i.created_at ? new Date(i.created_at).toLocaleString("es-AR").replace(',', '') : '';
+        const cliente = `"${(i.nombre_apellido || '').replace(/"/g, '""')}"`;
+        const dni = i.documento_cliente || '';
+        const nap = i.caja_nap || '';
+        const puerto = i.puerto_caja || '';
+        const plan = `"${(i.plan_contratado || i.plan || '').replace(/"/g, '""')}"`;
+        const precinto = i.nro_precinto || '';
+        const onu = i.modelo_onu || '';
+        const mac = i.codigo_verificacion || '';
+        const senal = i.senal_cliente || '';
+        const tecnico = `"${(i.tecnico_nombre || i.tecnico || '').replace(/"/g, '""')}"`;
+
+        csv += `${fecha},${cliente},${dni},${nap},${puerto},${plan},${precinto},${onu},${mac},${senal},${tecnico}\n`;
+    });
+
+    const blob = new Blob([csv], { type: "text/csv;charset=utf-8;" });
+    const link = document.createElement("a");
+    link.href = URL.createObjectURL(blob);
+    link.setAttribute("download", `reporte_instalaciones_${new Date().toISOString().slice(0,10)}.csv`);
+    document.body.appendChild(link);
+    link.click();
+    document.body.removeChild(link);
+}
+
+
+
+        function actualizarMetricas(datos) {
+            document.getElementById("metric-total").innerText = datos.length;
+            
+            const conPrecinto = datos.filter(d => d.nro_precinto && d.nro_precinto.trim() !== "").length;
+            document.getElementById("metric-precintos").innerText = conPrecinto;
+            
+            document.getElementById("metric-fecha").innerText = new Date().toLocaleTimeString("es-AR");
+        }
+
+
+    </script>
+</body>
+</html>
